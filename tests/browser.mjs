@@ -12,7 +12,7 @@ let child,browser,base=process.env.TEST_ORIGIN
 try{
   if(!base){
     child=spawn(process.execPath,['server/index.ts'],{windowsHide:true,
-      env:{...process.env,PORT:'0',BIND_HOST:'127.0.0.1',SQLITE_PATH:':memory:',DATABASE_URL:'',OPENAI_API_KEY:'',AI_MODEL:'',APP_ORIGIN:'',COOKIE_SECURE:'0',DEMO_ACCESS_KEY:'',DEMO_DISABLED:'0',WORKSPACE_ACCOUNTS:''}})
+      env:{...process.env,PORT:'0',BIND_HOST:'127.0.0.1',SQLITE_PATH:':memory:',DATABASE_URL:'',OPENAI_API_KEY:'',GEMINI_API_KEY:'',AI_MODEL:'',APP_ORIGIN:'',COOKIE_SECURE:'0',DEMO_ACCESS_KEY:'',DEMO_DISABLED:'0',WORKSPACE_ACCOUNTS:''}})
     child.stderr.on('data',chunk=>process.stderr.write(chunk))
     base=await new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>reject(new Error('Test server did not start')),20000)

@@ -16,7 +16,7 @@ npm.cmd start
 
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000). A fresh browser receives an isolated evaluator workspace. On macOS or Linux, use `python3` and `npm`. The parser uses the Python standard library and automatically picks the repository virtual environment. SQLite state is stored in `.runtime/campusfest.sqlite` by default. Use Profile & Settings to reset your demo or switch between the five role presets.
 
-Set `OPENAI_API_KEY` and `AI_MODEL` in `.env.local` to use the Copilot. Choose an OpenAI model that supports Responses API tools and structured output for your account. The same dashboard, formulas, forecasts and manual approvals work with the provider unavailable. See the deployment guide for PostgreSQL, member sign-in and HTTPS. [Deployment guide](docs/DEPLOYMENT.md)
+To use Gemini, set `AI_PROVIDER=gemini` and `GEMINI_API_KEY` in `.env.local`, then restart the app. `AI_MODEL` defaults to `gemini-3.8-flash` for Gemini. For OpenAI, set `AI_PROVIDER=openai`, `OPENAI_API_KEY`, and `AI_MODEL` to a model that supports Responses API tools and structured output. Dashboard analytics, forecasts and manual approvals work without a provider. [Deployment guide](docs/DEPLOYMENT.md)
 
 ## Demo walkthrough
 
@@ -25,7 +25,7 @@ Set `OPENAI_API_KEY` and `AI_MODEL` in `.env.local` to use the Copilot. Choose a
 3. Upload the missing-attendance fixture and inspect unavailable visitor cost. Upload the inventory fixture as generic JSON and group the sum of `units` by category. To compare imports, align definitions, period and currency. Relationship approval checks the destination key for duplicates before any join.
 4. In **Budget & Forecast**, set 4,500 registrations, 90% strict show-up, zero walk-ins and a 4,000 cap. The projection is 4,050 before capacity and 4,000 constrained. Compare saved scenarios, inspect net spend, or evaluate a proposed allocation with explicit marginal efficiency.
 5. Switch to **Growth plan**. Record observations, edit campaign or task records, and review experiment gates. Preview a ₹15,000 transfer from Targeted digital to College clubs, cancel it, and preview a fresh draft. Confirm it as Growth Lead. Refresh and inspect allocations and the audit log.
-6. With OpenAI configured, start in Analyze mode, compare Paid Social with College Partnerships, then ask for the result with a different date range or transfer amount. Ask for guardian consent in the original source. In the editable plan, use Execute to draft a transfer and task. Inspect the exact proposal and confirm it in the UI. Switch datasets to see earlier chat evidence marked as such.
+6. With Gemini or OpenAI configured, start in Analyze mode, compare Paid Social with College Partnerships, then ask for the result with a different date range or transfer amount. Ask for guardian consent in the original source. In the editable plan, use Execute to draft a transfer and task. Inspect the exact proposal and confirm it in the UI. Switch datasets to see earlier chat evidence marked as such.
 7. Reorder and resize widgets in **Profile & Settings**, save a named view and change roles. The new profile shares the authorized workspace data and has its own preferences and conversations.
 
 ## Research and analytical definitions
@@ -44,7 +44,7 @@ The source is a synthetic replay covering 15 January to 20 April 2025 with a two
 
 ## Implementation and verification
 
-The server and shared analytics are TypeScript running on Node. The browser uses native modules, keyboard-operable controls, SVG charts and accessible data tables. Persistence uses optimistic transactional revisions over SQLite locally or the same parameterized storage contract over PostgreSQL. An isolated Python parser handles CSV, flat JSON and bounded XLSX XML. The Copilot uses the OpenAI Responses API with allowlisted tools, safe chart specs and explicit approval.
+The server and shared analytics are TypeScript running on Node. The browser uses native modules, keyboard-operable controls, SVG charts and accessible data tables. Persistence uses optimistic transactional revisions over SQLite locally or the same parameterized storage contract over PostgreSQL. An isolated Python parser handles CSV, flat JSON and bounded XLSX XML. The Copilot supports Gemini's native API and the OpenAI Responses API with allowlisted tools, safe chart specs and explicit approval.
 
 ```powershell
 npm.cmd run build

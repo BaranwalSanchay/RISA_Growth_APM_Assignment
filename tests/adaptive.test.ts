@@ -170,10 +170,14 @@ test('V24/V28/V32 isolated credentials, layouts and pins',async()=>{
   assert.equal((await db.workspace(other)).active,'historical')
 })
 test('E24/V31 explicit provider unavailable', async()=>{
-  const prior=process.env.OPENAI_API_KEY
+  const prior=process.env.OPENAI_API_KEY,gemini=process.env.GEMINI_API_KEY
   delete process.env.OPENAI_API_KEY
+  delete process.env.GEMINI_API_KEY
   try{await assert.rejects(chat(await db.openDemo(),{message:'Compare college CPA'}),/AI unavailable/)}
-  finally{if(prior)process.env.OPENAI_API_KEY=prior}
+  finally{
+    if(prior!==undefined)process.env.OPENAI_API_KEY=prior
+    if(gemini!==undefined)process.env.GEMINI_API_KEY=gemini
+  }
 })
 test('Account authentication shares authorized workspaces and isolates same-role ownership',async()=>{
   const salt='f'.repeat(32),password='fixture-strong-password'

@@ -8,9 +8,10 @@ import {draft,text,type Input} from './execution.ts'
 import {fail,privateField,sha} from './ingestion.ts'
 import {workspace,mutate,ownerKey,type Workspace,type Identity} from './db.ts'
 import {compareDatasets} from './workspace-routes.ts'
+import {completeTurn,providerConfig} from './ai-provider.ts'
 
 export const modes=['auto','analyze','diagnose','forecast','what_if','optimize','experiment','execute'] as const
-export const aiAvailable=()=>Boolean(process.env.OPENAI_API_KEY&&process.env.AI_MODEL&&(!process.env.AI_PROVIDER||process.env.AI_PROVIDER==='openai'))
+export const aiAvailable=()=>Boolean(providerConfig())
 type Mode=typeof modes[number]
 type Snapshot=Awaited<ReturnType<typeof snapshot>>
 export type Evidence={id:string,label:string,formula:string,source:string,scope:Scope,revision:number,datasetId:string,version:number,mappingVersion:number,coverage:Snapshot['coverage'],value?:number|null,unit?:string,numerator?:number|null,denominator?:number|null,rows?:Input[]}
@@ -68,7 +69,7 @@ function parseInput(value:unknown):Input {
   if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))fail('Tool input must be an object')
   return parsed
 }
-const redactedText=(value:string)=>value.replace(/\b(?:sk|AIza|ghp)[-_][A-Za-z0-9_-]{12,}\b/g,'[redacted secret]').replace(/\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/gi,'[redacted email]')
+const redactedText=(value:string)=>value.replace(/\b(?:(?:sk|ghp)[-_]|AIza)[A-Za-z0-9_-]{12,}\b/g,'[redacted secret]').replace(/\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/gi,'[redacted email]')
 export function createTurn(session:Identity,state:Workspace,data:Snapshot,mode:Exclude<Mode,'auto'>,method:string) {
   const evidence=new Map<string,Evidence>()
   const charts:Input[]=[]
@@ -224,18 +225,7 @@ export function validateAnswer(raw:string, refs:Map<string,Evidence>){
   return {answer:parsed.answer,evidence:[...new Set<string>(parsed.evidenceIds)].map(id=>refs.get(id)!)}
 }
 let providerInFlight=0
-async function provider(input:Input[],names:string[],choice:unknown,signal:AbortSignal){
-  const response=await fetch('https://api.openai.com/v1/responses',{
-    signal,method:'POST',
-    headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify({model:process.env.AI_MODEL,store:false,instructions:systemPolicy,input,max_output_tokens:1600,parallel_tool_calls:false,
-      ...(names.length?{tools:names.map(name=>({type:'function',name,...catalog[name],strict:false})),tool_choice:choice}:{}),
-      text:{format:{type:'json_schema',name:'campusfest_analysis',strict:true,schema:schema({answer:s,evidenceIds:list(s)},['answer','evidenceIds'])}}})
-  })
-  if(!response.ok)fail('The AI provider returned an error. Check the configured model and access, then retry.',502)
-  const payload=await response.json() as Input
-  return Array.isArray(payload.output)?payload.output as Input[]:[]
-}
+const answerSchema=schema({answer:s,evidenceIds:list(s)},['answer','evidenceIds'])
 const validThread=(thread:unknown)=>{if(typeof thread!=='string'||!/^[a-zA-Z0-9_-]{1,60}$/.test(thread)||['constructor','prototype','__proto__'].includes(thread))fail('Invalid conversation');return thread}
 const userChats=(state:Workspace,session:Identity)=>state.chats[ownerKey(session)]??[]
 export function chatThreads(state:Workspace,session:Identity,thread:string) {
@@ -245,7 +235,8 @@ export function chatThreads(state:Workspace,session:Identity,thread:string) {
     threads:[...new Map(rows.filter(row=>row.role==='user').map(row=>[row.thread,{id:row.thread,label:String(row.text).slice(0,52)}])).values()].reverse().slice(0,30)}
 }
 export async function chat(session:Identity,input:Input) {
-  if(!aiAvailable())fail('AI unavailable. Configure OPENAI_API_KEY and AI_MODEL to enable the Growth Copilot. Dashboard analytics are available.',503)
+  const config=providerConfig()
+  if(!config)fail('AI unavailable. Configure a Gemini or OpenAI API key in the server environment. Dashboard analytics are available.',503)
   if(providerInFlight>=3)fail('The AI provider is busy. Retry shortly.',429)
   providerInFlight++
   try{
@@ -269,7 +260,7 @@ export async function chat(session:Identity,input:Input) {
     for(let round=0;round<8;round++){
       const names=runTools>=7?[]:workflows[mode]
       let output:Input[]
-      try{output=await provider(payload,names,runTools===0?'required':'auto',signal)}catch(error){
+      try{output=await completeTurn(config,payload,names.map(name=>({name,...catalog[name]})),runTools===0,systemPolicy,answerSchema,signal)}catch(error){
         if((error as Input).status)throw error
         fail('The AI provider could not be reached. Retry the question.',502)
       }
@@ -288,6 +279,7 @@ export async function chat(session:Identity,input:Input) {
       }
       const raw=output.flatMap(row=>row.type==='message'&&Array.isArray(row.content)?row.content:[]).filter(row=>row.type==='output_text').map(row=>row.text).join('')
       try{
+        if(runTools===0)throw new Error('Use a workspace tool before answering')
         answer=validateAnswer(raw,turn.evidence)
         if(turn.evidence.size&&!answer.evidence.length&&!turn.proposal())throw new Error('Include at least one relevant current evidence ID')
         break
@@ -299,7 +291,7 @@ export async function chat(session:Identity,input:Input) {
     }
     if(!answer)fail('The model did not return a verifiable answer. Retry or use the analytics views.',502)
     const proposal=turn.proposal()
-    const meta={thread,mode,method:mode==='forecast'||mode==='what_if'?method:undefined,datasetId:data.datasetId,version:data.version,mappingVersion:data.mappingVersion,scope:data.scope,revision:data.revision}
+    const meta={thread,mode,provider:config.name,method:mode==='forecast'||mode==='what_if'?method:undefined,datasetId:data.datasetId,version:data.version,mappingVersion:data.mappingVersion,scope:data.scope,revision:data.revision}
     const reply={id:randomUUID(),role:'assistant',text:answer.answer,...meta,evidence:answer.evidence,charts:turn.charts,proposal,at:new Date().toISOString(),stale:!compatible&&Boolean(last)}
     await mutate(session,current=>{
       if(current.active!==data.datasetId||current.revision!==data.revision)fail('Context changed while the model was answering. Send the question again.',409)

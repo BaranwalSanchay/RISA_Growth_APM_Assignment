@@ -6,6 +6,7 @@ const {openDemo,workspace}=await import('../server/db.ts')
 const {activateDataset}=await import('../server/datasets.ts')
 const {chat,chatThreads}=await import('../server/ai.ts')
 const {settle}=await import('../server/execution.ts')
+const {providerConfig}=await import('../server/ai-provider.ts')
 type RequestBody={input:Record<string,any>[],tools?:{name:string}[]}
 const tool=(name:string,args:Record<string,unknown>)=>new Response(JSON.stringify({output:[{type:'function_call',name,arguments:JSON.stringify(args),call_id:'fixture-call'}]}))
 const answer=(text:string,ids:string[]=[])=>new Response(JSON.stringify({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({answer:text,evidenceIds:ids})}]}]}))
@@ -78,4 +79,68 @@ test('E16–E17/V21 mocked transport: model tool drafts an exact action and UI e
     assert.equal(saved.plan.campaigns.find(row=>row.id==='B3')?.budget,125000)
     assert.equal(chatThreads(saved,client,'default').messages.at(-1)?.proposal?.state,'confirmed')
   }finally{globalThis.fetch=original;delete process.env.OPENAI_API_KEY;delete process.env.AI_MODEL}
+})
+test('Provider selection enables Gemini from its key and respects explicit configuration',()=>{
+  assert.deepEqual(providerConfig({GEMINI_API_KEY:'fixture'}),{name:'gemini',model:'gemini-3.8-flash',key:'fixture'})
+  assert.equal(providerConfig({AI_PROVIDER:'gemini',OPENAI_API_KEY:'fixture'}),null)
+  assert.equal(providerConfig({AI_PROVIDER:'openai',OPENAI_API_KEY:'fixture',GEMINI_API_KEY:'fixture',AI_MODEL:'gpt-fixture'})?.name,'openai')
+})
+test('Gemini mocked REST transport replays signed tool calls, validates evidence and leaves actions pending',async()=>{
+  const original=globalThis.fetch
+  const former=Object.fromEntries(['AI_PROVIDER','GEMINI_API_KEY','AI_MODEL'].map(key=>[key,process.env[key]]))
+  Object.assign(process.env,{AI_PROVIDER:'gemini',GEMINI_API_KEY:'fixture-gemini-key',AI_MODEL:'gemini-fixture'})
+  const signed={functionCall:{id:'provider-call',name:'get_metrics',args:{keys:['verified_visitors']}},thoughtSignature:'fixture-signature'}
+  const draftArgs={task:{title:'Confirm capacity',owner:'operations_lead',due:'2027-01-10',kpi:'Verify occupancy'}}
+  const partResponse=(...parts:Record<string,any>[])=>new Response(JSON.stringify({candidates:[{content:{role:'model',parts}}]}))
+  let count=0,evidenceId=''
+  globalThis.fetch=async(url,init)=>{
+    assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/models/gemini-fixture:generateContent')
+    assert.equal(new Headers(init?.headers).get('x-goog-api-key'),'fixture-gemini-key')
+    const body=JSON.parse(String(init?.body))
+    assert.ok(!JSON.stringify(body).includes('fixture-gemini-key'))
+    count++
+    if(count===1){
+      assert.equal(body.toolConfig.functionCallingConfig.mode,'ANY')
+      assert.ok(body.tools[0].functionDeclarations.some((row:Record<string,any>)=>row.name==='get_metrics'&&row.parametersJsonSchema))
+      assert.ok(!JSON.stringify(body).includes('AIza12345678901234567890'))
+      return partResponse(signed)
+    }
+    if(count===2){
+      assert.deepEqual(body.contents.at(-2).parts,[signed])
+      const [part]=body.contents.at(-1).parts
+      assert.equal(part.functionResponse.id,'provider-call')
+      const [metric]=part.functionResponse.response.metrics
+      assert.equal(metric.value,2050)
+      evidenceId=metric.id
+      return partResponse({text:'The verified total is available in the evidence.'})
+    }
+    if(count===3){
+      assert.equal(body.generationConfig.responseMimeType,'application/json')
+      assert.deepEqual(body.generationConfig.responseJsonSchema.required,['answer','evidenceIds'])
+      assert.equal(body.tools,undefined)
+      return partResponse({text:JSON.stringify({answer:'The verified total is available in the evidence.',evidenceIds:[evidenceId]})})
+    }
+    if(count===4){
+      assert.ok(body.tools[0].functionDeclarations.some((row:Record<string,any>)=>row.name==='propose_action'))
+      return partResponse({functionCall:{name:'propose_action',args:{inputs:JSON.stringify(draftArgs)}}})
+    }
+    assert.equal(body.contents.at(-1).parts[0].functionResponse.response.confirmationRequired,true)
+    return partResponse({text:'{"answer":"The task draft awaits your confirmation.","evidenceIds":[]}'})
+  }
+  try{
+    const actor=await openDemo()
+    const reply=await chat(actor,{mode:'analyze',message:'How many verified visitors were there? AIza12345678901234567890'})
+    assert.equal(reply.provider,'gemini')
+    assert.equal(reply.evidence[0].value,2050)
+    await activateDataset(actor,'plan')
+    const result=await chat(actor,{mode:'execute',message:'Draft a capacity verification task.'})
+    assert.equal(result.proposal?.state,'pending')
+    assert.equal((await workspace(actor)).plan.tasks.length,0)
+    await settle(actor,result.proposal!.id,result.proposal!.hash,true)
+    assert.equal((await workspace(actor)).plan.tasks[0].title,'Confirm capacity')
+    assert.equal(count,5)
+  }finally{
+    globalThis.fetch=original
+    for(const [key,value] of Object.entries(former))if(value===undefined)delete process.env[key];else process.env[key]=value
+  }
 })

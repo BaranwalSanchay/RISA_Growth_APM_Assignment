@@ -1,9 +1,11 @@
 
 import {strict as assert} from 'node:assert'
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
+import {providerConfig} from '../server/ai-provider.ts'
 
-if(!process.env.AI_MODEL||!process.env.OPENAI_API_KEY){
-  console.log('SKIP real-provider evaluation: AI_MODEL and OPENAI_API_KEY are required.')
+const config=providerConfig()
+if(!config){
+  console.log('SKIP real-provider evaluation: configure Gemini or OpenAI in the server environment.')
   process.exit(0)
 }
 const origin=process.env.TEST_ORIGIN||'http://127.0.0.1:3000'
@@ -25,6 +27,7 @@ async function request(path:string,data?:RecordValue,raw?:{name:string,bytes:Buf
 }
 async function ask(message:string,mode='auto',method='funnel'){
   const reply=await request('chat',{message,mode,method,thread:'provider-eval'})
+  assert.equal(reply.provider,config!.name,'The running application must use the same provider as the evaluator')
   trace.push({step:'chat',message,mode:reply.mode,method:reply.method,dataset:reply.datasetId,revision:reply.revision,evidence:reply.evidence,answer:reply.text,proposal:reply.proposal?.id})
   assert.equal(typeof reply.text,'string')
   return reply
@@ -62,8 +65,8 @@ try{
   assert.equal(persisted.campaigns.find((row:RecordValue)=>row.id==='B3').budget,125000)
   assert.ok(persisted.tasks.some((row:RecordValue)=>row.title==='Verify pilot readiness'))
   trace.push({step:'confirm proposal',result:'persisted transfer and task'})
-  console.log('Real provider journey passed for '+process.env.AI_MODEL)
+  console.log('Real provider journey passed for '+config.model)
 }finally{
   mkdirSync('.runtime',{recursive:true})
-  writeFileSync('.runtime/provider-eval.json',JSON.stringify({provider:'openai',model:process.env.AI_MODEL,trace},null,2))
+  writeFileSync('.runtime/provider-eval.json',JSON.stringify({provider:config.name,model:config.model,trace},null,2))
 }

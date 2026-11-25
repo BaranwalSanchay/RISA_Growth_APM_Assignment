@@ -262,7 +262,7 @@ export function chatMarkup(state){
     '<div class="row"><label class="row">Thread <select data-action-change="chat-thread">'+option(state.thread,state.threads?.find(row=>row.id===state.thread)?.label??'Current thread',state.thread)+(state.threads??[]).filter(row=>row.id!==state.thread).map(row=>option(row.id,row.label)).join('')+'</select></label>'+action('chat-new','New thread')+'</div>'+
     '<div class="row" style="margin-top:8px"><label class="row">Mode <select data-action-change="chat-mode">'+opts(aiModes,mode)+'</select></label><label class="row">Method <select data-action-change="chat-method">'+Object.entries(methodLabels).map(([key,label])=>option(key,label,method)).join('')+'</select></label></div>'+
     '<div class="messages stack" role="log" aria-live="polite">'+messages+(state.chatPending?'<p class="notice">Querying the active workspace…</p>':'')+(state.chatError?'<p class="empty error">'+esc(state.chatError)+'</p>':'')+'</div>'+
-    (!available?'<p class="notice">AI unavailable. The workspace needs a configured OpenAI model and API key. Analytics and scenario tools remain available.</p>':'<div class="stack">'+
+    (!available?'<p class="notice">AI unavailable. Configure Gemini or OpenAI on the server. Analytics and scenario tools remain available.</p>':'<div class="stack">'+
       (!state.messages.length?'<div class="actions">'+suggestions.map(value=>action('suggest',esc(value),value)).join('')+'</div>':'')+
       form('chat','<label class="field">Ask about this workspace<textarea name="message" maxlength="3000" required placeholder="Ask a question about the current dataset">'+esc(state.chatText??'')+'</textarea></label>',state.chatPending?'Working…':'Send question')+'</div>')
 }
