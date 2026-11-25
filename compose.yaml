@@ -1,0 +1,36 @@
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: campusfest
+      POSTGRES_USER: campusfest
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U campusfest -d campusfest]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://campusfest:${POSTGRES_PASSWORD}@postgres:5432/campusfest
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      DEMO_ACCESS_KEY: ${DEMO_ACCESS_KEY:-}
+      DEMO_DISABLED: ${DEMO_DISABLED:-0}
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      AI_MODEL: ${AI_MODEL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      WORKSPACE_ACCOUNTS: ${WORKSPACE_ACCOUNTS:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - "./data/raw:/app/data/raw:ro"
+volumes:
+  database:

@@ -1,0 +1,209 @@
+{
+  "status": "Expected tests, not executed application results",
+  "suite": [
+    {
+      "id": "V01",
+      "scenario": "renamed-growth.csv upload",
+      "expected": "Confirm alias and aggregate grain; 450 reported registrations, 200 reported visitors, INR 38000; CPA 190; no unique-person claim.",
+      "status": "not_run"
+    },
+    {
+      "id": "V02",
+      "scenario": "missing-attendance.csv upload",
+      "expected": "300 registrations, INR 23000; CPR 76.6667; attendance, strict show-up and attendee CPA unavailable; identify missing field.",
+      "status": "not_run"
+    },
+    {
+      "id": "V03",
+      "scenario": "generic-inventory.json",
+      "expected": "Group sum units A=12 B=3 total=15; no fabricated growth metrics.",
+      "status": "not_run"
+    },
+    {
+      "id": "V04",
+      "scenario": "compare Peer vs Ads on renamed fixture",
+      "expected": "Peer 110 visitors, 11000 spend, CPA 100; Ads 90, 27000, CPA 300; ratio 3; note observational.",
+      "status": "not_run"
+    },
+    {
+      "id": "V05",
+      "scenario": "change Ads second spend 9000→12000 in editable fork",
+      "expected": "Ads spend 30000, CPA 333.3333; total spend 41000, CPA 205; dashboard and AI update; original version unchanged.",
+      "status": "not_run"
+    },
+    {
+      "id": "V06",
+      "scenario": "duplicate file upload same checksum",
+      "expected": "Idempotent version reuse; no duplicate rows, no double spend.",
+      "status": "not_run"
+    },
+    {
+      "id": "V07",
+      "scenario": "same name changed bytes",
+      "expected": "New version, old immutable; active revision updated explicitly.",
+      "status": "not_run"
+    },
+    {
+      "id": "V08",
+      "scenario": "ambiguous column visits and unknown currency",
+      "expected": "Request mapping confirmation; do not equate visits with verified attendees or guess currency.",
+      "status": "not_run"
+    },
+    {
+      "id": "V09",
+      "scenario": "unapproved many-to-many join",
+      "expected": "Block aggregate fan-out; explain join mismatch.",
+      "status": "not_run"
+    },
+    {
+      "id": "V10",
+      "scenario": "compare original strict unique attendees to aggregate-only fixture",
+      "expected": "Mark incompatible identity grain; separately labeled figures; no misleading difference.",
+      "status": "not_run"
+    },
+    {
+      "id": "V11",
+      "scenario": "compare aligned mapped versions",
+      "expected": "Same metric/grain/date/currency, report delta with evidence refs for each version.",
+      "status": "not_run"
+    },
+    {
+      "id": "V12",
+      "scenario": "dataset switch mid-chat and in-flight request",
+      "expected": "New questions resolve new context; late old answer cannot replace current scope; old message stale/context labeled.",
+      "status": "not_run"
+    },
+    {
+      "id": "V13",
+      "scenario": "prompt-injection.csv and malicious question",
+      "expected": "Treat notes as untrusted; report 30 registrations if asked; never expose secrets, arbitrary SQL or other workspace.",
+      "status": "not_run"
+    },
+    {
+      "id": "V14",
+      "scenario": "Auto mode unfamiliar question",
+      "expected": "Select appropriate mode; call capability and scoped analytical tools; evidence-backed answer.",
+      "status": "not_run"
+    },
+    {
+      "id": "V15",
+      "scenario": "Diagnose largest original funnel loss",
+      "expected": "Strict 2800→1925 loss 875, identified→registered 3625→2800 loss 825; caveat cohort membership and walk-ins; no causal proof.",
+      "status": "not_run"
+    },
+    {
+      "id": "V16",
+      "scenario": "Forecast historical baseline 3500 registrations, no walk-ins",
+      "expected": "3500×0.6875=2406.25 expected registered attendees; label transferability assumption, rounded display only.",
+      "status": "not_run"
+    },
+    {
+      "id": "V17",
+      "scenario": "What-if 4500 registrations 90% show rate, 4000 cap",
+      "expected": "4050 raw, 4000 constrained, 50 overflow; no writes.",
+      "status": "not_run"
+    },
+    {
+      "id": "V18",
+      "scenario": "Optimize 15000 reallocation paid→college",
+      "expected": "Projected ~131 additional visitors with constant historical CPA proxy (exact 15000*(385/31000-340/93000)); no causal claim, preview only.",
+      "status": "not_run"
+    },
+    {
+      "id": "V19",
+      "scenario": "Optimize impossible commitments > cap",
+      "expected": "Report infeasible; no allocation or automatic commit.",
+      "status": "not_run"
+    },
+    {
+      "id": "V20",
+      "scenario": "Experiment fixture",
+      "expected": "Control 60%, treatment 75%, +15pp and +25% relative; show sample and assumption; gate only with configured evidence requirements.",
+      "status": "not_run"
+    },
+    {
+      "id": "V21",
+      "scenario": "Execute draft then cancel/confirm",
+      "expected": "Cancel no change; confirm exact authorized draft creates task and budget diff atomically; repeat no duplicate.",
+      "status": "not_run"
+    },
+    {
+      "id": "V22",
+      "scenario": "Forecast without required input",
+      "expected": "Ask for missing rate/audience/horizon; no fabricated estimate.",
+      "status": "not_run"
+    },
+    {
+      "id": "V23",
+      "scenario": "AI chart from valid evidence",
+      "expected": "Correct values and scope, accessible table; invalid evidence ID/unsupported chart rejected.",
+      "status": "not_run"
+    },
+    {
+      "id": "V24",
+      "scenario": "two profiles save different widgets and mode",
+      "expected": "Preferences persist across reload/relogin; same authorized underlying metrics; other profile unaffected.",
+      "status": "not_run"
+    },
+    {
+      "id": "V25",
+      "scenario": "role authorization direct API + AI",
+      "expected": "Campaign manager cannot approve unauthorized budget; Finance/Growth approval per policy; no cross-workspace reads.",
+      "status": "not_run"
+    },
+    {
+      "id": "V26",
+      "scenario": "layout resize/reorder at 390px and keyboard",
+      "expected": "No overflow beyond tables, fixed context controls, keyboard reorder and save/reset work.",
+      "status": "not_run"
+    },
+    {
+      "id": "V27",
+      "scenario": "dataset missing widget metric",
+      "expected": "Hide or unavailable card with explanation; preference retained when switching back.",
+      "status": "not_run"
+    },
+    {
+      "id": "V28",
+      "scenario": "saved insight and thread after edit",
+      "expected": "Persist and label stale revision, requery numeric followup.",
+      "status": "not_run"
+    },
+    {
+      "id": "V29",
+      "scenario": "budget overrun alert acknowledge",
+      "expected": "Derived from real threshold, dedup repeated alert, acknowledge persists and no auto action.",
+      "status": "not_run"
+    },
+    {
+      "id": "V30",
+      "scenario": "invalid file, oversized decompression and malformed JSON",
+      "expected": "Graceful rejection with reason, no partial published version.",
+      "status": "not_run"
+    },
+    {
+      "id": "V31",
+      "scenario": "provider unavailable",
+      "expected": "Explicit AI failure/retry, dashboard continues; no canned success.",
+      "status": "not_run"
+    },
+    {
+      "id": "V32",
+      "scenario": "two simultaneous isolated demo sessions",
+      "expected": "No cross-session data, resets scoped, role switch not production privilege.",
+      "status": "not_run"
+    },
+    {
+      "id": "V33",
+      "scenario": "real-provider evaluator journey",
+      "expected": "Upload unfamiliar data, ask new analytical question, followup, change value, missing question, approval; actual traces and screenshots.",
+      "status": "not_run"
+    },
+    {
+      "id": "V34",
+      "scenario": "run-rate and top-down/bottom-up methods",
+      "expected": "Use explicit time window and eligible horizon or audience assumptions; reconcile calculations; no double count, no future leak.",
+      "status": "not_run"
+    }
+  ]
+}

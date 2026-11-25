@@ -1,0 +1,15 @@
+
+.agents
+.git
+.venv
+.runtime
+node_modules
+test-results
+docs
+data/raw
+sources
+evals
+prompts
+specs
+.env
+.env.*

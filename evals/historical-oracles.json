@@ -1,0 +1,178 @@
+{
+  "source": "https://docs.google.com/spreadsheets/d/1o7JKPu3AWkhlblF4i4qf7BEH5YTgW0O0/edit",
+  "status": "Recomputed from complete linked workbook text; expected values, not app test results",
+  "timezone": "Asia/Kolkata",
+  "attribution": "First eligible verified checkin recorded campaign; registration recorded source (source data reconciles globally)",
+  "raw_distinct_counts": {
+    "campaign_daily": {
+      "raw": 483,
+      "distinct": 481
+    },
+    "people": {
+      "raw": 3685,
+      "distinct": 3685
+    },
+    "lead_interactions": {
+      "raw": 11650,
+      "distinct": 11650
+    },
+    "registrations": {
+      "raw": 2840,
+      "distinct": 2840
+    },
+    "registration_history": {
+      "raw": 5911,
+      "distinct": 5907
+    },
+    "checkins": {
+      "raw": 3390,
+      "distinct": 3370
+    }
+  },
+  "snapshots": [
+    {
+      "as_of": "2025-03-14",
+      "external_people": 2329,
+      "registered_people": 1506,
+      "confirmed_people": 1255,
+      "eligible_admission_events": 0,
+      "verified_visitors": 0,
+      "registered_visitors": 0,
+      "walk_ins": 0,
+      "net_spend_inr": 189575,
+      "reported_reach": 391338,
+      "people_goal": 3200,
+      "registration_goal": 2800,
+      "visitor_goal": 1800,
+      "budget_inr": 240000
+    },
+    {
+      "as_of": "2025-03-15",
+      "external_people": 2393,
+      "registered_people": 1562,
+      "confirmed_people": 1279,
+      "eligible_admission_events": 0,
+      "verified_visitors": 0,
+      "registered_visitors": 0,
+      "walk_ins": 0,
+      "net_spend_inr": 189575,
+      "reported_reach": 400700,
+      "people_goal": 3600,
+      "registration_goal": 3200,
+      "visitor_goal": 2200,
+      "budget_inr": 300000
+    },
+    {
+      "as_of": "2025-04-11",
+      "external_people": 3500,
+      "registered_people": 2800,
+      "confirmed_people": 2500,
+      "eligible_admission_events": 0,
+      "verified_visitors": 0,
+      "registered_visitors": 0,
+      "walk_ins": 0,
+      "net_spend_inr": 276500,
+      "reported_reach": 666297,
+      "people_goal": 3600,
+      "registration_goal": 3200,
+      "visitor_goal": 2200,
+      "budget_inr": 300000
+    },
+    {
+      "as_of": "2025-04-12",
+      "external_people": 3580,
+      "registered_people": 2800,
+      "confirmed_people": 2500,
+      "eligible_admission_events": 1905,
+      "verified_visitors": 1430,
+      "registered_visitors": 1350,
+      "walk_ins": 80,
+      "net_spend_inr": 276500,
+      "reported_reach": 666297,
+      "people_goal": 3600,
+      "registration_goal": 3200,
+      "visitor_goal": 2200,
+      "budget_inr": 300000
+    },
+    {
+      "as_of": "2025-04-20",
+      "external_people": 3625,
+      "registered_people": 2800,
+      "confirmed_people": 2500,
+      "eligible_admission_events": 3250,
+      "verified_visitors": 2050,
+      "registered_visitors": 1925,
+      "walk_ins": 125,
+      "net_spend_inr": 274000,
+      "reported_reach": 666297,
+      "people_goal": 3600,
+      "registration_goal": 3200,
+      "visitor_goal": 2200,
+      "budget_inr": 300000
+    }
+  ],
+  "final_channels": [
+    {
+      "id": "C01",
+      "name": "Campus Ambassadors",
+      "net_spend_inr": 42000,
+      "reported_reach": 89152,
+      "registered_people": 520,
+      "verified_visitors": 390
+    },
+    {
+      "id": "C02",
+      "name": "Paid Social",
+      "net_spend_inr": 93000,
+      "reported_reach": 200922,
+      "registered_people": 680,
+      "verified_visitors": 340
+    },
+    {
+      "id": "C03",
+      "name": "Creator Partners",
+      "net_spend_inr": 59000,
+      "reported_reach": 140926,
+      "registered_people": 350,
+      "verified_visitors": 175
+    },
+    {
+      "id": "C04",
+      "name": "College Partnerships",
+      "net_spend_inr": 31000,
+      "reported_reach": 98433,
+      "registered_people": 450,
+      "verified_visitors": 385
+    },
+    {
+      "id": "C05",
+      "name": "Student Referrals",
+      "net_spend_inr": 19000,
+      "reported_reach": 48915,
+      "registered_people": 350,
+      "verified_visitors": 275
+    },
+    {
+      "id": "C06",
+      "name": "Organic Search",
+      "net_spend_inr": 14000,
+      "reported_reach": 45091,
+      "registered_people": 250,
+      "verified_visitors": 195
+    },
+    {
+      "id": "C07",
+      "name": "Community Groups",
+      "net_spend_inr": 16000,
+      "reported_reach": 42858,
+      "registered_people": 200,
+      "verified_visitors": 165
+    }
+  ],
+  "unattributed_visitors": 125,
+  "strict_showup_rate": 0.6875,
+  "gross_visitor_yield": 0.7321428571428571,
+  "overall_cpa": 133.65853658536585,
+  "historical_goal_achievement": 0.9318181818181818,
+  "budget_utilization": 0.9133333333333333
+}

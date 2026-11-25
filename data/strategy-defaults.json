@@ -1,0 +1,67 @@
+{
+  "origin": "plan_assumption; earlier CampusFest deck",
+  "city": "Delhi",
+  "weeks": 8,
+  "currency": "INR",
+  "budget_cap": 300000,
+  "capacity_provisional": 4000,
+  "scenarios": {
+    "base": {
+      "reach": 800000,
+      "registrations": 3500,
+      "visitors": 3000
+    },
+    "stretch": {
+      "reach": 900000,
+      "registrations": 4500,
+      "visitors": 4000
+    }
+  },
+  "bets": [
+    {
+      "id": "B1",
+      "name": "Referral squads",
+      "budget": 35000,
+      "base": 450,
+      "stretch": 600,
+      "confidence": 0.75,
+      "type": "acquisition"
+    },
+    {
+      "id": "B2",
+      "name": "Show-up engine",
+      "budget": 45000,
+      "base": 500,
+      "stretch": 650,
+      "confidence": 0.7,
+      "type": "incremental_recovery"
+    },
+    {
+      "id": "B3",
+      "name": "College clubs + ambassadors",
+      "budget": 110000,
+      "base": 1000,
+      "stretch": 1400,
+      "confidence": 0.8,
+      "type": "acquisition"
+    },
+    {
+      "id": "B4",
+      "name": "School innovation league",
+      "budget": 45000,
+      "base": 450,
+      "stretch": 650,
+      "confidence": 0.65,
+      "type": "acquisition"
+    },
+    {
+      "id": "B5",
+      "name": "Targeted digital",
+      "budget": 65000,
+      "base": 600,
+      "stretch": 700,
+      "confidence": 0.5,
+      "type": "acquisition"
+    }
+  ]
+}

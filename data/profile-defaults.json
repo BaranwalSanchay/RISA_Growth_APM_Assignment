@@ -1,0 +1,57 @@
+{
+  "origin": "proposed role templates; server must enforce permissions independently",
+  "roles": {
+    "growth_lead": [
+      "kpis",
+      "forecast",
+      "campaign_rank",
+      "budget_donut",
+      "decisions",
+      "critical_tasks"
+    ],
+    "campaign_manager": [
+      "assigned_campaigns",
+      "funnel",
+      "cpa_trend",
+      "experiments",
+      "tasks",
+      "calendar"
+    ],
+    "data_analyst": [
+      "data_quality",
+      "funnel",
+      "cohort_trends",
+      "forecast",
+      "experiments",
+      "anomalies"
+    ],
+    "finance_manager": [
+      "budget",
+      "spend_trend",
+      "variance",
+      "cpa",
+      "commitments",
+      "approvals"
+    ],
+    "operations_lead": [
+      "confirmed",
+      "capacity",
+      "overdue_tasks",
+      "readiness",
+      "calendar",
+      "risks"
+    ]
+  },
+  "defaultDensity": "comfortable",
+  "defaultAiMode": "auto",
+  "availableAiModes": [
+    "auto",
+    "analyze",
+    "diagnose",
+    "forecast",
+    "what_if",
+    "optimize",
+    "experiment",
+    "execute"
+  ]
+}

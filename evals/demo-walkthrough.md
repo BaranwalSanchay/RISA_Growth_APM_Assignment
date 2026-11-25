@@ -1,0 +1,8 @@
+# Evaluator walkthrough (to execute after implementation)
+1. Open isolated demo in fresh browser; view original 20 Apr 2025 dashboard; reconcile 2050 visitors, 1925 registered visitors, 125 walk-ins, 2800 registrations and INR 274000. Replay Mar 14 vs 15 and Apr 11; inspect changed targets and no future check-ins.
+2. Ask Analyze mode for campaign CPA and compare Paid Social/College; ask Diagnose why they differ, then follow up about evidence and uncertainty. Ask unavailable parental consent in source. Verify actual tools and evidence, not scripted replies.
+3. Upload `renamed-growth.csv`, confirm mapping and grain; ask new question comparing channel performance, change Ads spend in sandbox, ask again; verify numbers update. Upload missing-attendance fixture; AI must decline actual CPA and offer CPR. Switch back original; old thread context labeled. Compare only compatible dataset definitions.
+4. Switch Forecast/What-if and run 4500 at 90%, cap 4000; compare base/stretch; Optimize a constrained budget and explain assumptions. Use Experiment mode on simulated arms.
+5. In plan workspace ask AI to propose INR 15000 digital-to-college transfer and task. Preview, cancel, verify no change. Re-propose and explicitly confirm as Growth Lead, reload; verify allocation/task/audit and subsequent AI answer. Test stale/double approval and unauthorized role.
+6. Switch profile, customize widgets, save density/filter/mode; reload and verify separate preferences. Inspect chart drilldowns, alerts, keyboard and mobile. Reset demo; original source unchanged.
+7. Capture actual test report with provider, commands, exact results, screenshots and known limitations. Do not claim any tests passed unless actually run.

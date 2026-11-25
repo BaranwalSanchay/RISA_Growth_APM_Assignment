@@ -1,0 +1,21 @@
+{
+  "workbook": "data/raw/Attendee Dataset.xlsx",
+  "sha256": "d63f3e013e9a823e28ab0a0587703b2ed4344e443ade185606c2ce3427203469",
+  "bytes": 1553807,
+  "source": "user upload (unaltered)",
+  "worksheet_names": [
+    "Read me",
+    "Field guide",
+    "Event",
+    "Targets",
+    "Campaigns",
+    "Daily Marketing",
+    "People",
+    "Interest and Engagement",
+    "Registrations",
+    "Registration History",
+    "Check-ins"
+  ],
+  "assignment": "sources/RISA Growth APM Assignment.pdf",
+  "assignment_sha256": "cc271d3cddbc292a2e05e11210307b3b00b2294de1673a1c4c2d024f8053d996"
+}

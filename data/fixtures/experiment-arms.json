@@ -1,0 +1,16 @@
+{
+  "arms": [
+    {
+      "arm": "control",
+      "eligible": 200,
+      "conversions": 120
+    },
+    {
+      "arm": "treatment",
+      "eligible": 200,
+      "conversions": 150
+    }
+  ],
+  "origin": "simulated_fixture",
+  "assumption": "randomized independent units for demonstration; verify design before causal inference"
+}
