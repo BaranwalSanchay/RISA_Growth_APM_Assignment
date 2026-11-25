@@ -1,5 +1,5 @@
 
-import {esc,$,number,money,percent,title,dateLabel,option,action,empty,cap,card,field,grid,form,select,simpleTable,lineChart,bars,dataAlt,waterfall} from './ui.js'
+import {esc,$,number,money,percent,title,dateLabel,option,action,empty,cap,card,field,grid,form,select,simpleTable,lineChart,bars,dataAlt,waterfall,icon} from './ui.js'
 import {budgetCard,methodLabels} from './views.js'
 const roles=['growth_lead','campaign_manager','data_analyst','finance_manager','operations_lead']
 const taskStatuses=['todo','doing','done']
@@ -118,7 +118,11 @@ export async function featureAction(name,value,button,state,h){
     return true
   }
   if(name==='transfer'){
-    h.showModal('Preview budget transfer',form('draft-transfer',grid(select('from','Source campaign',campaignOptions(state,'B5'))+select('to','Destination campaign',campaignOptions(state,'B3'))+numericField('amount','Transfer amount (INR)',15000,'required min="1"')),'Preview exact changes'))
+    const value=(key,fallback)=>scenarioValue(state,'draft-transfer',key,fallback)
+    h.showModal('Preview budget transfer',form('draft-transfer',grid(select('from','Source campaign',campaignOptions(state,value('from','B5')))+select('to','Destination campaign',campaignOptions(state,value('to','B3')))+numericField('amount','Transfer amount (INR)',value('amount',15000),'required min="1"')),'Preview exact changes'))
+    const close=h.modal.querySelector('.card-header button')
+    close.insertAdjacentHTML('beforebegin','<div class="actions">'+resetTile('transfer','Reset budget transfer inputs')+'</div>')
+    close.previousElementSibling.append(close)
     return true
   }
   if(name==='proposal-confirm'||name==='proposal-cancel'){
@@ -147,41 +151,91 @@ export async function featureForm(name,values,node,state,h){
 }
 
 
+const scenarioFormNames=['forecast','optimize','solve-allocation','save-scenario','draft-transfer']
+function scenarioDrafts(state){
+  const key=state.identityRevision+':'+state.data?.datasetId
+  const cache=state.scenarioDrafts??=new Map()
+  if(!cache.has(key))cache.set(key,{})
+  return cache.get(key)
+}
+function scenarioFormKey(name,state){
+  return name==='forecast'?'forecast:'+(state.method??'funnel')+':'+(state.preset??'base'):name
+}
+function scenarioValue(state,name,field,fallback=''){
+  return scenarioDrafts(state)[scenarioFormKey(name,state)]?.[field]??fallback
+}
+export function rememberScenarioInput(input,state){
+  const name=input.form?.dataset.form
+  if(!scenarioFormNames.includes(name)||!input.name)return
+  const drafts=scenarioDrafts(state),key=scenarioFormKey(name,state)
+  drafts[key]={...drafts[key],[input.name]:input.value}
+  if(name==='forecast'){
+    state.forecast=null
+    const output=document.querySelector('[data-forecast-result]')
+    if(output)output.hidden=true
+  }
+  if(name===state.optimizationSource){
+    state.optimizeResult=null
+    const output=document.querySelector('[data-optimize-result]')
+    if(output)output.hidden=true
+  }
+}
+const resetTile=(key,label)=>'<button type="button" class="icon-button quiet tile-reset" data-action="reset-calculator" data-value="'+key+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+icon('reset')+'</button>'
 function forecastPanel(state){
   const method=state.method??'funnel', preset=state.preset??'base'
   const configured=state.plan?.defaults??state.boot.strategy?.scenarios??{}
   const scenarios={downside:{registrations:3000,reach:700000,goal:2400,rate:.68},...Object.fromEntries(Object.entries(configured).map(([key,row])=>[key,{registrations:row.registrations,reach:row.reach,goal:row.visitors,rate:row.visitors/row.registrations}]))}
   const defaults=scenarios[preset], result=state.forecast
-  const rateField=(name,label,value)=>numericField(name,label,value,'min="0" max="1" step="any" required')
-  let inputs=numericField('registrations','Projected registrations',defaults.registrations,'required min="0"')
-  if(method==='funnel')inputs+=select('useReach','Registration input',option('no','Direct registration count','no')+option('yes','Reported reach proxy'))+numericField('reach','Reported reach proxy',defaults.reach,'min="0"')+numericField('yield','Registration yield per reported reach',defaults.registrations/defaults.reach,'min="0" max="1" step="any"')
-  if(method==='top_down')inputs=numericField('audience','Addressable unique audience','','required min="0"')+rateField('coverage','Eligible coverage (0–1)','')+rateField('conversion','Registration conversion (0–1)','')
-  if(method==='run_rate')inputs=numericField('cumulative','Cumulative actual registrations','','required min="0"')+numericField('observed','Registrations in trailing window','','required min="0"')+numericField('elapsed','Complete observed days','','required min="1"')+numericField('remaining','Remaining eligible days','','required min="0"')+field('windowStart','Observed window starts','','date','required')+field('windowEnd','Observed window ends','','date','required')+field('eventClose','Event closes','','date','required')
-  if(method==='bottom_up')inputs+=numericField('cohortA','Acquisition cohort A','','required min="0"')+numericField('cohortB','Acquisition cohort B','','required min="0"')+numericField('overlap','Duplicates to remove',0,'min="0"')+numericField('recovery','Incremental show-up recovery',0,'min="0"')
+  const value=(key,fallback)=>scenarioValue(state,'forecast',key,fallback)
+  const numeric=(name,label,fallback,attributes)=>numericField(name,label,value(name,fallback),attributes)
+  const rateField=(name,label,fallback)=>numeric(name,label,fallback,'min="0" max="1" step="any" required')
+  const dayField=(name,label)=>field(name,label,value(name),'date','required')
+  let inputs=numeric('registrations','Projected registrations',defaults.registrations,'required min="0"')
+  if(method==='funnel')inputs+=select('useReach','Registration input',option('no','Direct registration count',value('useReach','no'))+option('yes','Reported reach proxy',value('useReach','no')))+numeric('reach','Reported reach proxy',defaults.reach,'min="0"')+numeric('yield','Registration yield per reported reach',defaults.registrations/defaults.reach,'min="0" max="1" step="any"')
+  if(method==='top_down')inputs=numeric('audience','Addressable unique audience','','required min="0"')+rateField('coverage','Eligible coverage (0–1)','')+rateField('conversion','Registration conversion (0–1)','')
+  if(method==='run_rate')inputs=numeric('cumulative','Cumulative actual registrations','','required min="0"')+numeric('observed','Registrations in trailing window','','required min="0"')+numeric('elapsed','Complete observed days','','required min="1"')+numeric('remaining','Remaining eligible days','','required min="0"')+dayField('windowStart','Observed window starts')+dayField('windowEnd','Observed window ends')+dayField('eventClose','Event closes')
+  if(method==='bottom_up')inputs+=numeric('cohortA','Acquisition cohort A','','required min="0"')+numeric('cohortB','Acquisition cohort B','','required min="0"')+numeric('overlap','Duplicates to remove',0,'min="0"')+numeric('recovery','Incremental show-up recovery',0,'min="0"')
   if(method!=='historical')inputs+=rateField('showRate','Expected registered show-up (0–1)',defaults.rate)
-  const contextFields=numericField('walkIns','Distinct expected walk-ins',0,'min="0"')+numericField('capacity','Capacity',state.plan?.capacity??4000,'required min="1"')+numericField('goal','Visitor goal',defaults.goal,'min="0"')+numericField('projectedSpend','Projected spend (INR)','','min="0"')
+  const contextFields=numeric('walkIns','Distinct expected walk-ins',0,'min="0"')+numeric('capacity','Capacity',state.plan?.capacity??state.boot.strategy?.capacity_provisional??4000,'required min="1"')+numeric('goal','Visitor goal',defaults.goal,'min="0"')+numeric('projectedSpend','Projected spend (INR)','','min="0"')
   const forecastFormMarkup=form('forecast','<input type="hidden" name="method" value="'+esc(method)+'">'+grid(inputs+contextFields),'Calculate projection')
   const controls='<div class="row" style="margin-bottom:12px"><label class="row">Method <select data-action-change="method">'+Object.entries(methodLabels).map(([key,label])=>option(key,label,method)).join('')+'</select></label><label class="row">Scenario <select data-action-change="preset">'+opts(Object.keys(scenarios),preset)+'</select></label></div>'
   const preview=result?card('Projection results',methodLabels[result.method],'<div class="stack">'+simpleTable(['Raw visitors','Feasible capacity','Overflow','Goal gap','Budget feasibility'],[[esc(number(result.raw)),esc(number(result.constrained)),esc(number(result.overflow)),esc(number(result.shortfall)),result.canRun===null?'No spend assumption':result.canRun?'Within cap':'Exceeds cap']],'Forecast projection')+
     (result.sensitivity.length?bars(result.sensitivity.map(row=>({name:percent(row.rate)+' registered show-up',value:row.visitors}))):'')+
     result.assumptions.map(row=>'<p class="notice">'+esc(row)+'</p>').join('')+
-    (editable(state)&&permitted(state,'growth_lead','data_analyst','operations_lead')?form('save-scenario',field('name','Scenario name',title(preset)+' projection','text','required maxlength="160"'),'Save scenario'):'')+'</div>',12):''
+    (editable(state)&&permitted(state,'growth_lead','data_analyst','operations_lead')?form('save-scenario',field('name','Scenario name',scenarioValue(state,'save-scenario','name',title(preset)+' projection'),'text','required maxlength="160"'),'Save scenario'):'')+'</div>',12).replace('<section ','<section data-forecast-result '):''
   const saved=state.plan?.scenarios??[]
-  return card('Forecast builder','Estimate attendance with an explicit method, budget and capacity.',controls+forecastFormMarkup,8)+preview+
+  return card('Forecast builder','Estimate attendance with an explicit method, budget and capacity.',controls+forecastFormMarkup,8,resetTile('forecast','Reset forecast inputs'))+preview+
     (saved.length?card('Compare saved scenarios','Projected scenarios and their assumptions',simpleTable(['Scenario','Method','Registrations','Raw visitors','Constrained','Goal gap'],saved.map(row=>[esc(row.name),esc(methodLabels[row.result.method]),esc(number(row.result.registrations)),esc(number(row.result.raw)),esc(number(row.result.constrained)),esc(number(row.result.shortfall))]),'Saved scenarios')):'')+
     optimizationPanel(state)
 }
 function optimizationPanel(state){
-  const baseOptions=state.data.kind==='historical'&&!state.data.scope.campaign?state.data.byCampaign.filter(row=>row.cpa>0):null
-  const channelOptions=(selected)=>baseOptions?.length?baseOptions.map(row=>option(row.id,row.name,selected)).join(''):option('C02','Paid Social',selected)+option('C04','College Partnerships',selected)
+  const data=state.data,currency=data.currency??'INR'
+  const baseOptions=data.comparisonChannels.filter(row=>row.cpa>0)
+  const pick=(preferred,index)=>baseOptions.some(row=>row.id===preferred)?preferred:baseOptions[index]?.id
+  const from=pick('C02',0)
+  const to=pick('C04',baseOptions[0]?.id===from?1:0)
+  const channelOptions=selected=>baseOptions.map(row=>option(row.id,row.name,selected)).join('')
+  const cap=state.plan?.cap??data.values.budget_inr??state.boot.strategy?.budget_cap??300000
+  const capacity=state.plan?.capacity??data.values.capacity??state.boot.strategy?.capacity_provisional??4000
+  const entered=(name,key,fallback)=>scenarioValue(state,name,key,fallback)
+  const pairValue=(key,fallback)=>entered('optimize',key,fallback)
+  const solverValue=(key,fallback)=>entered('solve-allocation',key,fallback)
+  const solverNumber=(key,label,fallback,attributes)=>numericField(key,label,solverValue(key,fallback),attributes)
   const preview=state.optimizeResult
-  const pairForm=form('optimize',grid(select('from','Reallocate from',channelOptions('C02'))+select('to','Reallocate to',channelOptions('C04'))+
-    numericField('amount','Reallocation (INR)',15000,'required min="1"')+numericField('capacity','Capacity',state.plan?.capacity??4000,'min="1"')),'Estimate transfer impact')
-  const solverForm=form('solve-allocation',grid(numericField('budget','Total cap (INR)',300000,'required min="0"')+numericField('capacity','Capacity',4000,'required min="1"')+
-    [1,2].map(i=>field('id'+i,'Channel '+i,i===1?'Digital':'College','text','required')+numericField('commitments'+i,'Spend and commitments '+i,0,'required min="0"')+
-      numericField('max'+i,'Maximum alloc. '+i,150000,'required min="0"')+numericField('efficiency'+i,'Estimated visitors per INR '+i,'','required min="0" step="any"')+numericField('baseline'+i,'Current allocation '+i,0,'required min="0"')).join('')),'Solve allocation')
-  const output=preview?(preview.allocations?simpleTable(['Channel','Proposed allocation','Committed floor','Marginal visitors / INR'],preview.allocations.map(row=>[esc(row.id),esc(money(row.amount)),esc(money(row.floor)),esc(number(row.efficiency))])):preview.raw!=null?simpleTable(['From','To','Raw gain','Capacity-constrained gain','Plan feasibility'],[[esc(preview.from),esc(preview.to),esc(number(preview.raw)),esc(number(preview.projectedGain)),preview.feasible===null?'No linked plan bounds':preview.feasible?'Within linked bounds':'Exceeds linked bounds']]):empty(preview.reason??'No feasible allocation.')):''
-  return card('Resource optimization','Preview allocation changes with explicitly stated marginal assumptions.','<div class="stack">'+pairForm+'<details><summary>Optimize a constrained two-channel allocation</summary>'+solverForm+'</details>'+output+(preview?.assumptions??[]).map(line=>'<p class="notice">'+esc(line)+'</p>').join('')+'</div>')
+  const namedChannel=(key,fallback)=>channelOptions(baseOptions.some(row=>row.id===pairValue(key))?pairValue(key):fallback)
+  const pairForm=baseOptions.length>=2?form('optimize',grid(select('from','Reallocate from',namedChannel('from',from))+select('to','Reallocate to',namedChannel('to',to))+
+    numericField('amount','Reallocation ('+currency+')',pairValue('amount',15000),'required min="1"')+numericField('capacity','Transfer capacity',pairValue('capacity',capacity),'required min="1"')),'Estimate transfer impact'):
+    empty('A transfer estimate needs two campaigns with recorded spend and visitors in the selected dates. Enter your own assumptions below to optimize an allocation.')
+  const solverForm=form('solve-allocation',grid(solverNumber('budget','Total cap ('+currency+')',cap,'required min="0"')+solverNumber('capacity','Allocation capacity',capacity,'required min="1"')+
+    [1,2].map(i=>field('id'+i,'Channel '+i,solverValue('id'+i,baseOptions[i-1]?.name??''),'text','required maxlength="80"')+solverNumber('commitments'+i,'Spend and commitments '+i,0,'required min="0"')+
+      solverNumber('max'+i,'Maximum allocation '+i,Math.floor(cap/2),'required min="0"')+solverNumber('efficiency'+i,'Estimated visitors per '+currency+' '+i,'','required min="0" step="any"')+solverNumber('baseline'+i,'Current allocation '+i,0,'required min="0"')).join('')),'Solve allocation')
+  const rate=new Intl.NumberFormat('en-IN',{maximumSignificantDigits:6})
+  const output=preview?(preview.allocations?
+    simpleTable(['Baseline visitors','Projected visitors','Unallocated budget'],[[esc(number(preview.baseline)),esc(number(preview.projected)),esc(money(preview.remaining,currency))]],'Allocation projection')+
+    simpleTable(['Channel','Proposed allocation','Committed floor','Marginal visitors / '+currency],preview.allocations.map(row=>[esc(row.id),esc(money(row.amount,currency)),esc(money(row.floor,currency)),esc(rate.format(row.efficiency))]),'Proposed allocations'):
+    preview.raw!=null?simpleTable(['From','To','Raw gain','Capacity-constrained gain','Plan feasibility'],[[esc(preview.from),esc(preview.to),esc(number(preview.raw)),esc(number(preview.projectedGain)),preview.feasible===null?'No linked plan bounds':preview.feasible?'Within linked bounds':'Exceeds linked bounds']],'Transfer estimate'):
+    empty(preview.reason??'No feasible allocation.')):''
+  return card('Resource optimization','Preview allocation changes with explicitly stated marginal assumptions.','<div class="stack">'+pairForm+'<details data-solver-details'+(state.solverExpanded?' open':'')+'><summary>Optimize a constrained two-channel allocation</summary>'+solverForm+'</details><div data-optimize-result>'+output+(preview?.assumptions??[]).map(line=>'<p class="notice">'+esc(line)+'</p>').join('')+'</div></div>',12,resetTile('optimization','Reset resource optimization inputs'))
 }
 function experimentPanel(state){
   if(!state.experiments)return card('Portfolio bets','Prioritization and measurable decision gates',action('load-experiments','Load decision gates'))
@@ -211,6 +265,25 @@ function experimentEdit(row){
     Object.entries(result.limits).map(([key,value])=>numericField(key,title(key),value,'min="0" step="any"')).join('')),'Save experiment')
 }
 async function forecastAction(name,value,button,state,h){
+  if(name==='reset-calculator'){
+    const drafts=scenarioDrafts(state)
+    if(value==='transfer'){
+      delete drafts['draft-transfer']
+      await featureAction('transfer','',button,state,h)
+      h.modal.querySelector('.tile-reset')?.focus()
+      return true
+    }
+    if(value==='forecast'){
+      for(const key of Object.keys(drafts))if(key.startsWith('forecast:')||key==='save-scenario')delete drafts[key]
+      state.method=null;state.preset=null;state.forecast=null;state.forecastInputs=null
+    }else{
+      delete drafts.optimize;delete drafts['solve-allocation']
+      state.optimizeResult=null;state.optimizationSource=null
+    }
+    h.render()
+    document.querySelector('[data-action="reset-calculator"][data-value="'+value+'"]')?.focus()
+    return true
+  }
   if(name==='method'||name==='preset'){state[name]=value;state.forecast=null;h.render();return true}
   if(name==='load-experiments'){state.experiments=await h.api('experiments');h.render();return true}
   if(name==='experiment-edit'){
@@ -221,7 +294,11 @@ async function forecastAction(name,value,button,state,h){
 }
 async function forecastForm(name,values,node,state,h){
   if(name==='forecast'){
-    state.forecast=await h.api('forecast',{data:{inputs:values,scope:state.scope}})
+    const drafts=scenarioDrafts(state),key=scenarioFormKey(name,state),scope=state.scope
+    drafts[key]=values
+    const result=await h.api('forecast',{data:{inputs:values,scope}})
+    if(scenarioDrafts(state)!==drafts||scenarioFormKey(name,state)!==key||scope!==state.scope||drafts[key]!==values)return true
+    state.forecast=result
     state.forecastInputs=values;h.render();return true
   }
   if(name==='save-scenario'){
@@ -229,8 +306,14 @@ async function forecastForm(name,values,node,state,h){
     await planLoad(state,h);await h.refresh(true);h.notify('Scenario saved');return true
   }
   if(name==='optimize'||name==='solve-allocation'){
-    const input=name==='optimize'?{...values,scope:state.scope}:{budget:values.budget,capacity:values.capacity,channels:[1,2].map(i=>Object.fromEntries(['id','commitments','max','efficiency','baseline'].map(key=>[key,values[key+i]])))}
-    state.optimizeResult=await h.api('optimize',{data:input});h.render();return true
+    const drafts=scenarioDrafts(state),scope=state.scope,datasetId=state.data.datasetId
+    drafts[name]=values
+    const input=name==='optimize'?{...values,scope,datasetId}:{datasetId,budget:values.budget,capacity:values.capacity,channels:[1,2].map(i=>Object.fromEntries(['id','commitments','max','efficiency','baseline'].map(key=>[key,values[key+i]])))}
+    const result=await h.api('optimize',{data:input})
+    if(scenarioDrafts(state)!==drafts||scope!==state.scope||drafts[name]!==values)return true
+    state.optimizeResult=result;state.optimizationSource=name
+    if(name==='solve-allocation')state.solverExpanded=true
+    h.render();return true
   }
   if(name==='experiment'){
     await h.api('experiments',{data:values});state.experiments=await h.api('experiments');h.modal.close();await planLoad(state,h);await h.refresh(true);h.notify('Experiment saved');return true

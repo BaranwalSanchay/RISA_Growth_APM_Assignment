@@ -3,7 +3,7 @@ import {workspace} from './db.ts'
 import {findDataset} from './datasets.ts'
 import {snapshot} from './analytics.ts'
 import {fail} from './ingestion.ts'
-import {forecast,forecastBaseline,transferProjection,optimize,experiment,saveExperiment,saveScenario} from './decisions.ts'
+import {forecast,forecastBaseline,observedTransferProjection,optimize,experiment,saveExperiment,saveScenario} from './decisions.ts'
 export function decisionRoutes({route,json}:Record<string,any>) {
   route('POST','/api/forecast',async({session,req}:any)=>{
     const {inputs,scope={}}=await json(req),state=await workspace(session)
@@ -18,9 +18,10 @@ export function decisionRoutes({route,json}:Record<string,any>) {
   })
   route('POST','/api/optimize',async({session,req}:any)=>{
     const input=await json(req),state=await workspace(session)
-    const dataset=state.datasets.find(row=>row.id===state.active)
-    if(!input.channels&&dataset&&dataset.hash!=='historical')fail('Choose a compatible historical data source or enter explicit channel response assumptions.')
-    return input.channels?optimize(input):transferProjection(input,state,state.active==='plan'?{}:input.scope??{},dataset?.spend)
+    if(input.datasetId&&input.datasetId!==state.active)fail('The active dataset changed. Recalculate in the current workspace.',409)
+    if(input.channels)return optimize(input)
+    const data=await snapshot(session,state,state.active,{...input.scope,campaign:undefined},false)
+    return observedTransferProjection(input,state,data)
   })
   route('GET','/api/experiments',async({session}:any)=>{
     const state=await workspace(session)

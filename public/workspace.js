@@ -1,22 +1,31 @@
 
-import {esc,$,number,money,title,dateLabel,option,action,empty,cap,card,field,form,grid,select,simpleTable,dataAlt} from './ui.js'
-import {methodLabels} from './views.js'
+import {esc,$,number,money,title,dateLabel,option,action,empty,cap,card,field,form,grid,select,simpleTable,dataAlt,icon} from './ui.js'
+import {methodLabels,widgetFamily} from './views.js'
 const roles=['growth_lead','campaign_manager','data_analyst','finance_manager','operations_lead']
 const modes=['auto','analyze','diagnose','forecast','what_if','optimize','experiment','execute']
 const rolesMapping=['date','group','registrations','visitors','spend','reach','impressions','clicks']
 const roleLabel={date:'Reporting date',group:'Campaign or channel group',registrations:'Additive reported registrations',visitors:'Additive reported visitors',spend:'Posted net spend',reach:'Reported reach',impressions:'Impressions',clicks:'Clicks'}
-const labelWidget={kpis:'Key metrics',trend:'Attendance & registration trend',funnel:'Attendee funnel',budget:'Budget utilization',efficiency:'Campaign efficiency',risks:'Signals to review',campaigns:'Campaign performance'}
-const displayWidget=key=>labelWidget[key]??title(key)
+const labelWidget={kpis:'Key metrics',trend:'Attendance & registration trend',funnel:'Attendee funnel',budget:'Budget utilization',efficiency:'Campaign efficiency',risks:'Signals to review',campaigns:'Campaign performance',spend:'Posted spend',tasks:'Execution'}
+const displayWidget=key=>labelWidget[widgetFamily(key)]??title(key)
 const isDemo=state=>state.boot.membership==='isolated_demo'
 const canImport=state=>['growth_lead','data_analyst'].includes(state.boot.actor)
 const activeDataset=state=>state.boot.datasets.find(row=>row.id===state.boot.active)
 const options=(items,selected)=>items.map(item=>option(item,title(item),selected)).join('')
 const datasetOptions=(state,selected,excluded='')=>state.boot.datasets.filter(record=>record.id!==excluded).map(record=>option(record.id,record.name+(record.mappingVersion?' · v'+record.version+'.'+record.mappingVersion:''),selected)).join('')
 const editablePrefs=state=>state.draftPrefs??{widgets:(state.prefs?.widgets??[]).map(row=>typeof row==='string'?{key:row,size:null}:{...row}),density:state.prefs?.density??'comfortable',mode:state.prefs?.mode??'auto',method:state.prefs?.method??'funnel'}
+function availableWidgets(state,draft){
+  const used=new Set(draft.widgets.map(row=>widgetFamily(row.key)))
+  return (state.prefs?.library??[]).filter(key=>{
+    const family=widgetFamily(key)
+    if(used.has(family))return false
+    used.add(family)
+    return true
+  })
+}
 function preferencesView(state){
-  const prefs=state.prefs,draft=editablePrefs(state),used=new Set(draft.widgets.map(row=>row.key))
+  const prefs=state.prefs,draft=editablePrefs(state),available=availableWidgets(state,draft)
   const items=draft.widgets.map((row,index)=>[
-    esc(displayWidget(row.key)),row.key==='kpis'?'<small>Full KPI row</small>':
+    '<span class="widget-label"><span data-widget-handle="'+esc(row.key)+'" class="widget-grip" title="Drag to reorder" aria-hidden="true">'+icon('grip')+'</span>'+esc(displayWidget(row.key))+'</span>',row.key==='kpis'?'<small>Full KPI row</small>':
       '<label class="row"><span class="visually-hidden">Width for '+esc(displayWidget(row.key))+'</span><select data-action-change="widget-size:'+esc(row.key)+'">'+option('auto','Auto',row.size==null?'auto':'')+option('4','One third',String(row.size))+option('6','One half',String(row.size))+option('12','Full width',String(row.size))+'</select></label>',
     '<div class="actions">'+(index?action('widget-up','Move up',row.key):'')+(index<draft.widgets.length-1?action('widget-down','Move down',row.key):'')+action('widget-remove','Remove',row.key,'quiet danger')+'</div>'
   ])
@@ -24,9 +33,9 @@ function preferencesView(state){
   return card('Workspace identity',isDemo(state)?'Isolated evaluator demo':'Member account',
     '<div class="stack"><p><strong>'+esc(title(state.boot.actor))+'</strong></p><p>'+esc(capText(state.boot.actor))+'</p><div class="actions">'+
     (state.boot.accountLogin?action('account-login','Sign in as member'):'')+action('sign-out','Sign out')+(isDemo(state)?action('reset-demo','Reset demo','','danger'):'')+'</div></div>',4)+
-    card('Dashboard layout','Add, reorder and resize widgets for this profile.',
+    card('Dashboard layout','Drag widgets to reorder them, or use the Move buttons. Save to apply the layout.',
       '<div class="stack">'+simpleTable(['Widget','Width','Order and visibility'],items,'Dashboard layout editor')+
-      '<div class="row"><label class="row">Add widget <select data-action-change="widget-add">'+option('','Choose a widget','')+(prefs?.library??[]).filter(key=>!used.has(key)).map(key=>option(key,displayWidget(key))).join('')+'</select></label></div>'+
+      '<div class="row"><label class="row">Add widget <select data-action-change="widget-add"'+(available.length?'':' disabled')+'>'+option('',available.length?'Choose a widget':'All widgets are on the dashboard','')+available.map(key=>option(key,displayWidget(key))).join('')+'</select></label></div>'+
       form('save-prefs',grid(select('density','Density',options(['comfortable','compact'],draft.density))+select('mode','Default AI mode',options(modes,draft.mode))+
         select('method','Default estimate method',Object.entries(methodLabels).map(([key,label])=>option(key,label,draft.method)).join(''))),'Save layout')+
       '<div class="actions">'+action('cancel-layout','Discard layout edits')+action('reset-layout','Restore role defaults')+'</div></div>',8)+
@@ -116,7 +125,7 @@ function dataView(state){
       simpleTable(['Metric',esc(compareResult.left.name),esc(compareResult.right.name),'Right minus left'],compareResult.rows.filter(row=>row.left!=null||row.right!=null).map(row=>[esc(title(row.key)),esc(number(row.left)),esc(number(row.right)),esc(number(row.delta))]),'Dataset comparison'):'')+'</div>')
   const forkEditor=current?.fork&&canImport(state)?card('Sandbox observations','Source rows are preserved. Edits apply to the active fork.',
     current.historical?
-      form('sandbox-spend',grid(select('campaign','Campaign',state.channels.filter(row=>row.id!=='unattributed').map(row=>option(row.id,row.name,row.id==='C02'?'C02':null)).join(''))+
+      form('sandbox-spend',grid(select('campaign','Campaign',state.data.campaignOptions.filter(row=>row.id!=='unattributed').map(row=>option(row.id,row.name,row.id==='C02'?'C02':null)).join(''))+
       field('amount','Adjustment to source spend (INR)',10000,'number','required')),'Save spend overlay'):
       profile?.mapping?'<div class="stack">'+form('sandbox-cell',grid(field('row','Source row number','','number','min="1" required')+
       select('field','Observation field',Object.entries(profile.mapping.fields).filter(([key])=>!['date','group'].includes(key)).map(([key,field])=>option(field,field)).join(''))+
@@ -134,19 +143,22 @@ export function workspaceView(page,state,h){
 }
 async function reloadIdentity(state,h){
   state.identityRevision++
-  Object.assign(state,{data:null,channels:[],plan:null,boot:null,prefs:null,draftPrefs:null,scope:{},messages:[],thread:'default',threads:[],alerts:null,pins:null,profile:null,preview:null,chatMode:null,chatMethod:null,viewPrefs:null,experiments:null})
+  Object.assign(state,{data:null,plan:null,boot:null,prefs:null,draftPrefs:null,scope:{},messages:[],thread:'default',threads:[],alerts:null,pins:null,profile:null,preview:null,chatMode:null,chatMethod:null,viewPrefs:null,experiments:null,scenarioDrafts:null,forecast:null,forecastInputs:null,optimizeResult:null})
   if(h.chat.open)h.chat.close()
   await h.bootstrap()
   await h.refresh()
 }
 export function loginForm(){return form('account-login',grid(field('id','Member account','','text','required autocomplete="username"')+field('password','Password','','password','required autocomplete="current-password"')),'Sign in')}
-async function mutateLayout(name,value,state,h,button){
+function currentLayoutDraft(state){
   const draft=editablePrefs(state)
-  const widgets=draft.widgets
   const prefForm=document.querySelector('[data-form="save-prefs"]')
   if(prefForm)Object.assign(draft,Object.fromEntries(new FormData(prefForm)))
+  return draft
+}
+async function mutateLayout(name,value,state,h,button){
+  const draft=currentLayoutDraft(state),widgets=draft.widgets
   const index=widgets.findIndex(row=>row.key===value)
-  if(name==='widget-add'&&value&&!widgets.some(row=>row.key===value))widgets.push({key:value,size:null})
+  if(name==='widget-add'&&availableWidgets(state,draft).includes(value))widgets.push({key:value,size:null})
   if(name==='widget-remove'&&index>=0)widgets.splice(index,1)
   if(['widget-up','widget-down'].includes(name)){
     const target=index+(name==='widget-up'?-1:1)
@@ -161,6 +173,51 @@ async function mutateLayout(name,value,state,h,button){
   const focus=[...document.querySelectorAll('button[data-action]')].find(row=>row.dataset.action===name&&row.dataset.value===value)
   focus?.focus()
 }
+export function enableLayoutDrag(state,h){
+  let drag
+  const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
+  document.addEventListener('pointerdown',event=>{
+    const handle=event.target.closest('[data-widget-handle]')
+    if(!handle||event.button!==0)return
+    const row=handle.closest('tr'),body=row.parentElement
+    drag={row,body,id:event.pointerId,start:event.clientY,moved:false}
+    body.setPointerCapture(event.pointerId)
+    event.preventDefault()
+  })
+  document.addEventListener('pointermove',event=>{
+    if(!drag||drag.id!==event.pointerId)return
+    const {row,body,start}=drag
+    if(!drag.moved&&Math.abs(start-event.clientY)<6)return
+    drag.moved=true
+    row.classList.add('widget-row-moving')
+    const rows=[...body.rows]
+    const bounds=rows.map(item=>item.getBoundingClientRect())
+    const target=rows.find((item,index)=>item!==row&&event.clientY<bounds[index].top+bounds[index].height/2)??null
+    if(target===row.nextElementSibling)return
+    body.insertBefore(row,target)
+    if(reduceMotion.matches)return
+    rows.forEach((item,index)=>{
+      const offset=bounds[index].top-item.getBoundingClientRect().top
+      if(item!==row&&offset)item.animate([{transform:'translateY('+offset+'px)'},{transform:'translateY(0)'}],{duration:150,easing:'ease-out'})
+    })
+  })
+  const finish=event=>{
+    if(!drag||drag.id!==event.pointerId)return
+    const {body,row,moved}=drag
+    drag=null
+    row.classList.remove('widget-row-moving')
+    if(!moved||!body.isConnected)return
+    const draft=currentLayoutDraft(state)
+    if(event.type==='pointerup'){
+      const previous=new Map(draft.widgets.map(item=>[item.key,item]))
+      draft.widgets=[...body.querySelectorAll('[data-widget-handle]')].map(handle=>previous.get(handle.dataset.widgetHandle))
+    }
+    state.draftPrefs=draft
+    h.render()
+  }
+  document.addEventListener('pointerup',finish)
+  document.addEventListener('pointercancel',finish)
+}
 export async function workspaceAction(name,value,button,state,h){
   if(name.startsWith('widget-')){await mutateLayout(name,value,state,h,button);return true}
   if(name==='cancel-layout'){state.draftPrefs=null;h.render();return true}
@@ -169,7 +226,7 @@ export async function workspaceAction(name,value,button,state,h){
   if(name==='sign-out'){
     await h.api('logout',{data:{}})
     state.identityRevision++
-    Object.assign(state,{data:null,boot:null,prefs:null,messages:[],threads:[],plan:null,pins:null,alerts:null,profile:null,preview:null,scope:{}})
+    Object.assign(state,{data:null,boot:null,prefs:null,messages:[],threads:[],plan:null,pins:null,alerts:null,profile:null,preview:null,scope:{},scenarioDrafts:null,forecast:null,forecastInputs:null,optimizeResult:null})
     $('#topbar').innerHTML='';$('#sidebar').innerHTML=''
     $('#main').innerHTML='<section class="card stack"><h1>Signed out</h1>'+loginForm()+action('retry','Open evaluator demo')+'</section>'
     return true

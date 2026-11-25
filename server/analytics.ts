@@ -10,6 +10,13 @@ export type Scope = {asOf?:string,from?:string,campaign?:string}
 type Values = Record<string,number|null>
 export type Channel = {id:string,name:string,spend:number|null,reach:number|null,registrations:number|null,visitors:number|null,cpa:number|null,cpr:number|null,showRate:number|null,impressions?:number|null,clicks?:number|null}
 type Point = {day:string,registrations:number|null,visitors:number|null,spend:number|null,goal?:number|null}
+type CampaignOption={id:string,name:string,start:string|null,end:string|null}
+function addCampaignDate(campaign:CampaignOption|undefined,date:string|null){
+  if(!campaign||!date)return
+  if(!campaign.start||date<campaign.start)campaign.start=date
+  if(!campaign.end||date>campaign.end)campaign.end=date
+}
+const campaignOption=(id:string,name:string):CampaignOption=>({id,name,start:null,end:null})
 const day = 86400000
 const iso = (value:number)=>new Date(value+19800000).toISOString().slice(0,10)
 const validDay = (value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(instant(value))
@@ -171,8 +178,15 @@ function aggregateUpload(dataset:Dataset,table:Table,scope:Scope) {
   const mapping=dataset.mapping, fields=mapping.fields
   const prepared=mappedRows(table,mapping.key)
   const days=new Map<string,Row[]>()
+  const campaignOptions=new Map<string,CampaignOption>()
   for(const row of prepared.rows) {
     const date=reportedDate(row[fields.date],mapping.timezone)
+    if(fields.group){
+      const name=String(row[fields.group]??'Unattributed')
+      const item=campaignOptions.get(name)??campaignOption(name,name)
+      campaignOptions.set(name,item)
+      addCampaignDate(item,date)
+    }
     if(!date)continue
     const group=days.get(date)??[]
     group.push(row)
@@ -192,7 +206,7 @@ function aggregateUpload(dataset:Dataset,table:Table,scope:Scope) {
   const val=reportAggregate(rows,mapping)
   return {
     values:{reported_registrations:val.registrations,reported_visitors:val.visitors,net_spend_inr:val.spend,reported_reach:val.reach,impressions:val.impressions,clicks:val.clicks,ctr:ratio(val.clicks,val.impressions),cpa:val.cpa,cpr:val.cpr,strict_showup_rate:null,verified_visitors:null},
-    byCampaign:[...groups].slice(0,200).map(([name,group])=>({id:name,name,...reportAggregate(group,mapping)})),
+    byCampaign:[...groups].slice(0,200).map(([name,group])=>({id:name,name,...reportAggregate(group,mapping)})),campaignOptions:[...campaignOptions.values()].slice(0,200),
     funnel:[],statuses:{},coverage:{start:dates[0]??null,end:dates.at(-1)??null},scope:{asOf,from,campaign:scope.campaign},
     notices:[mapping.grain==='generic'?'Use the Data Workspace to explore this table with typed aggregates.':'Reported counts lack the identity records needed for verified unique visitors or strict show-up.',
       ...(!fields.visitors?['Reported visitors and cost per visitor need an additive visitor-count mapping.']:[]),
@@ -205,6 +219,11 @@ function planAnalytics(state:Workspace,scope:Scope) {
   const latest=plan.goals.filter(goal=>!scope.asOf||goal.effective<=scope.asOf).sort((a,b)=>b.effective.localeCompare(a.effective))[0]
   const scoped=(row:Record<string,any>)=>(!scope.asOf||row.date<=scope.asOf)&&(!scope.from||row.date>=scope.from)
   const campaigns=plan.campaigns.filter(row=>!row.archived&&(!scope.campaign||row.id===scope.campaign))
+  const campaignOptions=plan.campaigns.filter(row=>!row.archived).map(row=>{
+    const item=campaignOption(row.id,row.title)
+    for(const date of [row.start,row.end,...plan.observations.filter(entry=>entry.campaign===row.id).map(entry=>entry.date),...plan.ledger.filter(entry=>entry.campaign===row.id).map(entry=>entry.date)])addCampaignDate(item,date)
+    return item
+  })
   const byCampaign:Channel[]=campaigns.map(row=>{
     const observations=plan.observations.filter(item=>item.campaign===row.id&&scoped(item))
     const registrations=observations.length?total(observations.map(row=>row.registrations)):null
@@ -222,7 +241,20 @@ function planAnalytics(state:Workspace,scope:Scope) {
       visitors:eligible.length?total(eligible.map(row=>row.visitors)):null,spend:total(ledger.filter(row=>row.date<=day).map(row=>row.amount))}
   })
   return {values:{net_spend_inr:spend,budget_inr:latest?.cap??plan.cap,budget_remaining:(latest?.cap??plan.cap)-spend,plan_allocated:total(campaigns.map(row=>row.budget)),capacity:latest?.capacity??plan.capacity,registration_goal:latest?.registrations??plan.defaults?.base.registrations??null,visitor_goal:latest?.visitors??plan.defaults?.base.visitors??null,reported_registrations:observed('registrations'),reported_visitors:observed('visitors'),cpa:ratio(spend,observed('visitors')),cpr:ratio(spend,observed('registrations'))},
-    byCampaign,series,funnel:[],statuses:{},scope,coverage:{start:null,end:null},notices:['Simulation workspace. Reported results require recorded observations.']}
+    byCampaign,campaignOptions,series,funnel:[],statuses:{},scope,coverage:{start:null,end:null},notices:['Simulation workspace. Reported results require recorded observations.']}
+}
+function historicalCampaignOptions(adjustments:Record<string,number>|undefined,end:string){
+  const options=new Map(source.rows.campaigns.map(row=>[String(row.campaign_id),campaignOption(String(row.campaign_id),String(row.campaign_name))]))
+  options.set('unattributed',campaignOption('unattributed','Unattributed'))
+  for(const [table,date] of [[source.rows.campaign_daily,'activity_date'],[source.rows.registrations,'registered_at'],[source.rows.checkins,'occurred_at']] as const){
+    for(const row of table){
+      if(table===source.rows.checkins&&(row.result!=='admitted'||row.verification!=='verified'))continue
+      const time=instant(row[date])
+      if(Number.isFinite(time))addCampaignDate(options.get(String(row.campaign_id||'unattributed')),iso(time))
+    }
+  }
+  for(const [id,amount] of Object.entries(adjustments??{}))if(amount)addCampaignDate(options.get(id),end)
+  return [...options.values()]
 }
 export async function snapshot(session:Identity,state:Workspace,id:string,scope:Scope={},includeSeries=true) {
   if(!scope||typeof scope!=='object'||Array.isArray(scope)||
@@ -234,7 +266,11 @@ export async function snapshot(session:Identity,state:Workspace,id:string,scope:
   if(scope.campaign&&isHistory&&scope.campaign!=='unattributed'&&!source.rows.campaigns.some(row=>row.campaign_id===scope.campaign))fail('Campaign is unavailable in the historical dataset')
   if(scope.campaign&&plan&&!state.plan.campaigns.some(row=>!row.archived&&row.id===scope.campaign))fail('Campaign is unavailable in the plan')
   const historic=isHistory?historical(source.rows,scope,dataset?.spend):null
-  const data=historic??(plan?planAnalytics(state,scope):aggregateUpload(dataset!,await uploadTable(session,dataset!),scope))
+  const table=!isHistory&&!plan?await uploadTable(session,dataset!):null
+  const scoped={...scope,campaign:undefined}
+  const data=historic??(plan?planAnalytics(state,scope):aggregateUpload(dataset!,table!,scope))
+  const comparisonChannels=includeSeries&&scope.campaign?
+    (isHistory?historical(source.rows,scoped,dataset?.spend):plan?planAnalytics(state,scoped):aggregateUpload(dataset!,table!,scoped)).byCampaign:data.byCampaign
   const version=dataset?.version??1,mappingVersion=dataset?.mappingVersion??1,currency=dataset?.mapping.currency??(isHistory||plan?'INR':null)
   const context={datasetId:id,version,mappingVersion,revision:state.revision,scope:data.scope,currency}
   const values:Values=data.values
@@ -254,7 +290,8 @@ export async function snapshot(session:Identity,state:Workspace,id:string,scope:
       return {day,registrations:values.registered_people,visitors:values.verified_visitors,spend:values.net_spend_inr,goal:values.visitor_goal}
     })
   }
-  return {...data,...context,values,evidence,series,name:isHistory?dataset?.name??'CampusFest 2025':plan?'Eight-week growth plan':dataset!.name,kind:isHistory?'historical':plan?'plan':'upload',editable:plan||Boolean(dataset?.fork)}
+  const campaignOptions='campaignOptions' in data?data.campaignOptions:includeSeries?historicalCampaignOptions(dataset?.spend,data.coverage.end):[]
+  return {...data,...context,values,evidence,series,campaignOptions,comparisonChannels,name:isHistory?dataset?.name??'CampusFest 2025':plan?'Eight-week growth plan':dataset!.name,kind:isHistory?'historical':plan?'plan':'upload',editable:plan||Boolean(dataset?.fork)}
 }
 export function diagnosis(data:Awaited<ReturnType<typeof snapshot>>) {
   const losses=data.funnel.slice(1).map((stage,index)=>({from:data.funnel[index].name,to:stage.name,loss:data.funnel[index].value-stage.value,conversion:ratio(stage.value,data.funnel[index].value)})).sort((a,b)=>b.loss-a.loss)

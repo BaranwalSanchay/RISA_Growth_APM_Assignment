@@ -1,5 +1,5 @@
 
-import {esc,number,money,percent,title,dateLabel,option,action,empty,cap,card,simpleTable,bars,lineChart,scatter,icon} from './ui.js'
+import {esc,number,money,percent,title,dateLabel,option,action,empty,cap,card,simpleTable,bars,lineChart,scatter,icon,campaignColor} from './ui.js'
 export const navigation=[['home','Overview'],['funnel','Funnel & Audience'],['campaigns','Campaigns'],['experiments','Experiments & Decisions'],['budget','Budget & Forecast'],['tasks','Execution'],['data','Data Workspace'],['settings','Profile & Settings']]
 const metricTiles=(data,keys)=>{
   const labels={
@@ -34,7 +34,7 @@ export function budgetCard(data,span=4) {
 }
 export function efficiency(data,span=4) {
   const rows=data.byCampaign.filter(row=>row.cpa!=null&&row.cpa>=0).sort((a,b)=>a.cpa-b.cpa).slice(0,7)
-  return card('Campaign efficiency','Average posted cost per attributed visitor',bars(rows.map(row=>({...row,value:row.cpa})),value=>money(value,data.currency),'campaign'),span)
+  return card('Campaign efficiency','Average posted cost per attributed visitor',bars(rows.map(row=>({...row,value:row.cpa,color:campaignColor(row.id,data.campaignOptions)})),value=>money(value,data.currency),'campaign',data.scope.campaign),span)
 }
 export function campaignTable(data,app,span=12) {
   const columns=[['name','Campaign'],['reach','Reported reach'],['registrations','Registrations'],['visitors','Visitors'],['spend','Net spend'],['cpa','Cost / visitor'],['cpr','Cost / registration'],['showRate','Show-up']]
@@ -58,13 +58,14 @@ export function risks(data,span=4){
   if(data.values.visitor_goal!=null&&data.values.verified_visitors!=null)items.push('<div class="stage"><strong>'+esc(number(Math.max(0,data.values.visitor_goal-data.values.verified_visitors)))+' visitor gap</strong><p>Against the target effective at the selected cutoff.</p></div>')
   return card('Signals to review','Source-based observations',items.length?'<div class="stack">'+items.join('')+'</div>':empty('No supported alerts in this scope.'),span,action('diagnose','Diagnose'))
 }
+const widgetAliases={campaign_rank:'campaigns',budget_donut:'budget',cohort_trends:'trend',spend_trend:'spend',critical_tasks:'tasks',overdue_tasks:'tasks',calendar:'tasks',readiness:'risks',decisions:'risks',anomalies:'risks',variance:'budget',commitments:'budget',approvals:'budget',cpa:'efficiency',cpa_trend:'efficiency'}
+export const widgetFamily=key=>widgetAliases[key]??key
 const widget=(key,d,app)=>{
-  const aliases={campaign_rank:'campaigns',assigned_campaigns:'campaigns',budget_donut:'budget',cohort_trends:'trend',spend_trend:'spend',critical_tasks:'tasks',overdue_tasks:'tasks',calendar:'tasks',readiness:'risks',decisions:'risks',anomalies:'risks',variance:'budget',commitments:'budget',approvals:'budget',cpa:'efficiency',cpa_trend:'efficiency'}
   if(key==='assigned_campaigns'&&d.kind==='plan'&&app.plan){
     const assigned=new Set(app.plan.campaigns.filter(row=>row.owner===app.boot.actor).map(row=>row.id))
     return campaignTable({...d,byCampaign:d.byCampaign.filter(row=>assigned.has(row.id))},app)
   }
-  key=aliases[key]??key
+  key=key==='assigned_campaigns'?'campaigns':widgetFamily(key)
   if(key==='kpis')return metricTiles(d,d.kind==='historical'?['verified_visitors','registered_people','strict_showup_rate','net_spend_inr']:d.kind==='plan'?['plan_allocated','net_spend_inr','budget_remaining','capacity']:['reported_visitors','reported_registrations','cpa','net_spend_inr'])
   if(key==='trend')return chartTrend(d)
   if(key==='funnel')return funnel(d)
@@ -89,7 +90,11 @@ export function overview(d,app){
 }
 export function basicView(page,d,app) {
   if(page==='home')return overview(d,app)
-  if(page==='campaigns')return efficiency(d,5)+card('Spend vs. attendance','Attributed visitors by campaign',scatter(d.byCampaign,d.currency),7)+campaignTable(d,app)
+  if(page==='campaigns'){
+    const points=d.byCampaign.map(row=>({...row,color:campaignColor(row.id,d.campaignOptions)}))
+    const selected=d.campaignOptions.find(row=>row.id===d.scope.campaign)
+    return efficiency(d,5)+card('Spend vs. attendance',selected?selected.name+' · selected reporting period':'Attributed visitors by campaign',scatter(points,d.currency,d.comparisonChannels),7)+campaignTable(d,app)
+  }
   if(page==='funnel'){
     const anonymous=['reported_reach','impressions','clicks','sessions','form_starts'].map(key=>[esc(title(key)),esc(number(d.values[key]))])
     return funnel(d,6)+card('Registration status','Distinct registered people · latest eligible state',bars(Object.entries(d.statuses).map(([key,value])=>({name:title(key),value}))),6)+chartTrend(d)+card('Anonymous marketing activity','Platform events and reported reach',simpleTable(['Measure','Count'],anonymous),5)+cohortMatrix(d)+campaignTable(d,app)
@@ -109,8 +114,29 @@ function cohortMatrix(data){
   })])
   return card('Registration cohort show-up','First-registration week × acquisition campaign · rates observed through the selected cutoff.',simpleTable(['Week of',...channels.map(row=>esc(row.name))],rows,'Registration cohort heatmap'))
 }
-export function filterBar(d,app) {
-  const full=app.channels??d.byCampaign
-  return '<div class="filters"><form data-form="filters"><label>From <input type="date" name="from" value="'+esc(d.scope.from??'')+'"></label><label>As of <input type="date" name="asOf" value="'+esc(d.scope.asOf??'')+'"></label><label class="campaign-filter">Campaign <select name="campaign">'+option('','All campaigns',d.scope.campaign)+full.map(row=>option(row.id,row.name,d.scope.campaign)).join('')+'</select></label><div class="filter-actions"><button>Apply</button>'+action('clear-filter','Reset')+'</div></form><small class="revision">Version '+d.version+' · revision '+d.revision+(d.kind==='historical'?' · IST':'')+'</small></div>'
+function campaignRange(data,campaign){
+  return campaign?data.campaignOptions.find(row=>row.id===campaign)??{}:data.coverage
+}
+export function campaignDateScope(data,scope){
+  const {start,end}=campaignRange(data,scope.campaign)
+  const clamp=value=>value&&start&&value<start?start:value&&end&&value>end?end:value
+  return {...scope,from:clamp(scope.from),asOf:clamp(scope.asOf)??end}
+}
+export function updateCampaignDates(form,data){
+  const campaign=form.elements.campaign.value
+  const {start,end}=campaignRange(data,campaign)
+  const scope=campaignDateScope(data,{campaign,from:form.elements.from.value,asOf:form.elements.asOf.value||undefined})
+  for(const key of ['from','asOf']){
+    const input=form.elements[key]
+    input.min=start??''
+    input.max=end??''
+    input.disabled=data.kind==='upload'&&!start
+    input.value=scope[key]??''
+  }
+}
+export function filterBar(d) {
+  const {start,end}=campaignRange(d,d.scope.campaign)
+  const dates=' min="'+esc(start)+'" max="'+esc(end)+'"'+(d.kind==='upload'&&!start?' disabled':'')
+  return '<div class="filters"><form data-form="filters"><label>From <input type="date" name="from" value="'+esc(d.scope.from??'')+'"'+dates+'></label><label>As of <input type="date" name="asOf" value="'+esc(d.scope.asOf??'')+'"'+dates+'></label><label class="campaign-filter">Campaign <select name="campaign" aria-label="Campaign">'+option('','All campaigns',d.scope.campaign)+d.campaignOptions.map(row=>option(row.id,row.name,d.scope.campaign)).join('')+'</select></label><div class="filter-actions"><button>Apply</button>'+action('clear-filter','Reset')+'</div></form><small class="revision">Version '+d.version+' · revision '+d.revision+(d.kind==='historical'?' · IST':'')+'</small></div>'
 }
 export const methodLabels={historical:'Historical baseline',run_rate:'Run-rate',funnel:'Funnel',bottom_up:'Bottom-up',top_down:'Top-down'}

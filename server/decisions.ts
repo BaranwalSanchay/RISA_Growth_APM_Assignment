@@ -98,20 +98,24 @@ export function saveScenario(session:Identity,input:Input,scope:Scope) {
   })
 }
 export function transferProjection(input:Input,state:Workspace,scope:Scope={},adjustments:Record<string,number>={}) {
-  const {values,byCampaign}=historical(source.rows,{...scope,campaign:undefined},adjustments)
+  const data=historical(source.rows,{...scope,campaign:undefined},adjustments)
+  return observedTransferProjection(input,state,{...data,kind:'historical'})
+}
+export function observedTransferProjection(input:Input,state:Workspace,data:Pick<ReturnType<typeof historical>,'values'|'byCampaign'>&{kind:string}) {
+  const {values,byCampaign}=data
   const left=byCampaign.find(row=>row.id===input.from),right=byCampaign.find(row=>row.id===input.to)
   if(!left||!right||left===right||left.cpa===null||right.cpa===null||left.cpa<=0||right.cpa<=0)fail('Select two channels with positive eligible cost and attendance observations')
   const amount=whole(input.amount,'Reallocation',1)
   const capacity=whole(input.capacity??state.plan.capacity,'Capacity',1)
   const leftEfficiency=1/left.cpa,rightEfficiency=1/right.cpa
   const raw=amount*(rightEfficiency-leftEfficiency)
-  const fromPlan=state.plan.campaigns.find(row=>row.id==='B5'&&!row.archived)
-  const toPlan=state.plan.campaigns.find(row=>row.id==='B3'&&!row.archived)
+  const linkedHistory=data.kind==='historical'&&input.from==='C02'&&input.to==='C04'
+  const fromPlan=state.plan.campaigns.find(row=>!row.archived&&(linkedHistory?row.id==='B5':data.kind==='plan'&&row.id===input.from))
+  const toPlan=state.plan.campaigns.find(row=>!row.archived&&(linkedHistory?row.id==='B3':data.kind==='plan'&&row.id===input.to))
   const posted=fromPlan?total(state.plan.ledger.filter(row=>row.campaign===fromPlan.id).map(row=>row.amount)):0
-  const boundedTransfer=input.from==='C02'&&input.to==='C04'&&fromPlan&&toPlan
-  const available=boundedTransfer?Math.max(0,Math.min(fromPlan.budget-Math.max(fromPlan.min??0,posted+(fromPlan.committed??0)),(toPlan.max??state.plan.cap)-toPlan.budget)):null
-  const headroom=Math.max(0,capacity-(values.verified_visitors??0))
-  return {from:left.name,to:right.name,amount,raw,projectedGain:Math.min(headroom,raw),available,feasible:available===null?null:amount<=available,fromCost:left.cpa,toCost:right.cpa,assumptions:['Historical average CPA is a constant marginal-efficiency proxy for this scenario.','Attributed outcome comparisons are observational.'],sensitivity:[.8,1,1.2].map(multiplier=>({recipientEfficiencyMultiplier:multiplier,raw:amount*(multiplier*rightEfficiency-leftEfficiency)}))}
+  const available=fromPlan&&toPlan?Math.max(0,Math.min(fromPlan.budget-Math.max(fromPlan.min??0,posted+(fromPlan.committed??0)),(toPlan.max??state.plan.cap)-toPlan.budget)):null
+  const headroom=Math.max(0,capacity-(values.verified_visitors??values.reported_visitors??0))
+  return {from:left.name,to:right.name,amount,raw,projectedGain:Math.min(headroom,raw),available,feasible:available===null?null:amount<=available,fromCost:left.cpa,toCost:right.cpa,assumptions:['Observed average CPA is a constant marginal-efficiency proxy for this scenario.','Attributed outcome comparisons are observational.'],sensitivity:[.8,1,1.2].map(multiplier=>({recipientEfficiencyMultiplier:multiplier,raw:amount*(multiplier*rightEfficiency-leftEfficiency)}))}
 }
 export function optimize(input:Input) {
   const budget=whole(input.budget,'Budget'),capacity=whole(input.capacity,'Capacity',1)

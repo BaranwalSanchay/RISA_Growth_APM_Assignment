@@ -1,11 +1,11 @@
 
 import {$,esc,number,money,percent,title,dateLabel,option,action,empty,cap,card,simpleTable,icon,field,form,grid,select,enableChartInspection} from './ui.js'
-import {navigation,basicView,filterBar} from './views.js'
-import {featureView,featureAction,featureForm,widgetView,chatMarkup} from './features.js'
-import {workspaceView,workspaceAction,workspaceForm,loginForm} from './workspace.js'
+import {navigation,basicView,filterBar,campaignDateScope,updateCampaignDates} from './views.js'
+import {featureView,featureAction,featureForm,widgetView,chatMarkup,rememberScenarioInput} from './features.js'
+import {workspaceView,workspaceAction,workspaceForm,loginForm,enableLayoutDrag} from './workspace.js'
 
 const main=$('#main'), modal=$('#modal'), chat=$('#chat')
-const state={page:'home',scope:{},sort:{key:'visitors',dir:-1},prefs:null, data:null, boot:null, channels:[], preview:null,forecast:null,query:null, messages:[],thread:'default',identityRevision:0}
+const state={page:'home',scope:{},sort:{key:'visitors',dir:-1},prefs:null, data:null, boot:null,preview:null,forecast:null,query:null,messages:[],thread:'default',identityRevision:0}
 let sequence=0,selection=0,activation=Promise.resolve(),controller,toastTimer
 async function api(path,options={}){
   const {data,headers,...rest}=options
@@ -26,7 +26,7 @@ const helpers={api,notify,showModal,query,modal,chat,refresh,render,bootstrap,se
 state.widget=key=>widgetView(key,state,helpers)
 function shell(){
   const boot=state.boot
-  $('#sidebar').innerHTML='<a href="#" class="logo" aria-label="CampusFest overview"><span class="logo-mark">'+icon('campaigns')+'</span><span class="logo-text"><strong>CampusFest</strong><small>Growth Center</small></span></a><p class="sidebar-title">Workspace</p><nav class="nav">'+navigation.map(([key,label])=>'<button type="button" data-action="page" data-value="'+key+'" aria-label="'+esc(label)+'" '+(state.page===key?'aria-current="page"':'')+'>'+icon(key)+'<span>'+esc(label)+'</span></button>').join('')+'</nav><div class="sidebar-foot">CampusFest Delhi<small>Isolated evaluator workspace</small></div>'
+  $('#sidebar').innerHTML='<a href="#" class="logo" aria-label="CampusFest overview"><span class="logo-mark">'+icon('campaigns')+'</span><span class="logo-text"><strong>CampusFest</strong><small>Growth Center</small></span></a><p class="sidebar-title">Workspace</p><nav class="nav">'+navigation.map(([key,label])=>'<button type="button" data-action="page" data-value="'+key+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" '+(state.page===key?'aria-current="page"':'')+'>'+icon(key)+'<span>'+esc(label)+'</span></button>').join('')+'</nav><div class="sidebar-foot">CampusFest Delhi<small>Isolated evaluator workspace</small></div>'
   $('#topbar').innerHTML='<div class="top-context">'+action('menu',icon('menu'),'','menu-toggle icon-button')+'<select id="dataset-select" aria-label="Active dataset">'+boot.datasets.filter(row=>!row.archived).map(row=>option(row.id,row.name+(row.mappingVersion?' · v'+row.version+'.'+row.mappingVersion:''),boot.active)).join('')+ '</select>'+cap(state.data?.kind==='plan'?'Simulation':state.data?.editable?'Sandbox':state.data?.kind==='upload'?'Imported dataset':'Historical replay','teal')+'</div><div class="top-actions"><select id="profile-select" aria-label="Demo profile">'+Object.keys(boot.templates.roles).map(role=>option(role,title(role),boot.actor)).join('')+'</select>'+action('chat',icon('spark')+' <span>Copilot</span>','','primary')+'</div>'
   if(boot.membership==='account'){
     $('#profile-select').outerHTML=cap(title(boot.actor),'gray')
@@ -47,7 +47,7 @@ function render(){
   let content=basicView(state.page,d,state)+featureView(state.page,state,helpers)+workspaceView(state.page,state,helpers)
   if(!content)content=card(name,'',empty('There are no records in this view yet.'))
   const status=d.kind==='historical'?'2025 replay · Delhi':d.kind==='plan'?'Simulation · Delhi':'Dataset workspace'
-  main.innerHTML='<div class="page-head"><div><div class="eyebrow"><i class="dot"></i>'+esc(status)+'</div><h1>'+esc(state.page==='home'?'Growth overview':name)+'</h1><p>'+esc(descriptions[state.page])+'</p></div>'+(state.page==='home'?action('page',icon('settings')+' Customize dashboard','settings'):'')+'</div>'+filterBar(d,state)+'<div class="dashboard">'+content+'<section class="span12 notice">'+d.notices.map(notice=>'<p>'+esc(notice)+'</p>').join('')+'</section></div>'
+  main.innerHTML='<div class="page-head"><div><div class="eyebrow"><i class="dot"></i>'+esc(status)+'</div><h1>'+esc(state.page==='home'?'Growth overview':name)+'</h1><p>'+esc(descriptions[state.page])+'</p></div>'+(state.page==='home'?action('page',icon('settings')+' Customize dashboard','settings'):'')+'</div>'+filterBar(d)+'<div class="dashboard">'+content+'<section class="span12 notice">'+d.notices.map(notice=>'<p>'+esc(notice)+'</p>').join('')+'</section></div>'
   if(chat.open)chat.innerHTML=chatMarkup(state,helpers)
 }
 async function bootstrap(headers){
@@ -64,10 +64,10 @@ async function refresh(quiet=false){
   try{
     const result=await api('snapshot?'+query(),{signal})
     if(id!==sequence)return
+    if(state.data&&state.data.revision!==result.revision){state.forecast=null;state.optimizeResult=null}
     state.data=result
     if(state.page==='home')state.alerts=await api('alerts?'+query(),{signal}).catch(()=>[])
     if(id!==sequence)return
-    if(!result.scope.campaign)state.channels=result.byCampaign
     render()
   }catch(error){
     if(error.name==='AbortError'||id!==sequence)return
@@ -81,7 +81,7 @@ async function selectDataset(id){
   activation=activation.catch(()=>{}).then(()=>api('activate',{data:{id}}))
   await activation
   if(request!==selection)return
-  state.boot.active=id; state.scope={}; state.channels=[]; state.query=null; state.forecast=null;state.profile=null;state.viewPrefs=null;state.optimizeResult=null;state.compare=null;state.alerts=null;state.queryTable=null;state.queryRelationship=null
+  state.boot.active=id; state.scope={}; state.query=null; state.forecast=null;state.profile=null;state.viewPrefs=null;state.optimizeResult=null;state.compare=null;state.alerts=null;state.queryTable=null;state.queryRelationship=null
   await refresh()
 }
 function routeTo(page){
@@ -99,7 +99,7 @@ async function control(name,value,button){
   if(name==='retry')return state.boot?refresh():start()
   if(name==='close'){button.closest('dialog')?.close();return}
   if(name==='clear-filter'){state.scope={};state.forecast=null;state.optimizeResult=null;state.query=null;return refresh()}
-  if(name==='campaign'){state.scope.campaign=state.scope.campaign===value?'':value;state.forecast=null;state.optimizeResult=null;state.query=null;return refresh()}
+  if(name==='campaign'){state.scope=campaignDateScope(state.data,{...state.scope,campaign:state.scope.campaign===value?'':value});state.forecast=null;state.optimizeResult=null;state.query=null;return refresh()}
   if(name==='sort'){state.sort={key:value,dir:state.sort.key===value?-state.sort.dir:1};render();return}
   if(name==='evidence'){
     const row=state.data.evidence.find(item=>item.key===value)
@@ -123,11 +123,13 @@ document.addEventListener('click',event=>{
 })
 document.addEventListener('change',async event=>{
   try{
+    if(event.target.matches('[data-form="filters"] select[name="campaign"]'))return updateCampaignDates(event.target.form,state.data)
     if(event.target.id==='dataset-select')return await selectDataset(event.target.value)
     if(event.target.id==='profile-select') {
       await api('profile',{data:{actor:event.target.value}})
       state.identityRevision++
       state.messages=[];state.thread='default';state.draftPrefs=null;state.plan=null;state.viewPrefs=null;state.chatMode=null;state.chatMethod=null;state.pins=null;state.alerts=null
+      state.scenarioDrafts=null;state.forecast=null;state.forecastInputs=null;state.optimizeResult=null
       await bootstrap();await refresh()
     }
     if(event.target.matches('[data-action-change]'))await control(event.target.dataset.actionChange,event.target.value,event.target)
@@ -142,7 +144,7 @@ document.addEventListener('submit',async event=>{
   if(button)button.disabled=true
   try{
     const key=node.dataset.form
-    if(key==='filters'){state.scope=values;state.forecast=null;state.optimizeResult=null;state.query=null;await refresh()}
+    if(key==='filters'){state.scope=campaignDateScope(state.data,values);state.forecast=null;state.optimizeResult=null;state.query=null;await refresh()}
     else if(key==='access'){await bootstrap({'X-Demo-Access-Key':values.code});await refresh()}
     else if(!await featureForm(key,values,node,state,helpers))await workspaceForm(key,values,node,state,helpers)
   }catch(error){notify(error.message)}
@@ -158,4 +160,7 @@ async function start(){
   }
 }
 enableChartInspection()
+enableLayoutDrag(state,helpers)
+document.addEventListener('input',event=>rememberScenarioInput(event.target,state))
+document.addEventListener('toggle',event=>{if(event.target.matches?.('[data-solver-details]'))state.solverExpanded=event.target.open},true)
 start()
