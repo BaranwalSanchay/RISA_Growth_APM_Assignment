@@ -91,7 +91,7 @@ export function featureView(page,state,h){
   if(page==='tasks')return executionPanel(state)
   if(page==='budget'){
     const data=state.data
-    const spend=data.kind==='upload'?card('Spend trend','Confirmed reporting periods',lineChart(data.series,[['spend','Net spend','#4562ef']])):card('Net spend bridge','Cumulative posted spend with debits and credits.',waterfall(data.series,data.currency))
+    const spend=data.kind==='upload'?card('Spend trend','Confirmed reporting periods',lineChart(data.series,[['spend','Net spend','#4562ef',null,value=>money(value,data.currency)]])):card('Net spend bridge','Cumulative posted spend with debits and credits.',waterfall(data.series,data.currency))
     return budgetCard(data,4)+forecastPanel(state)+spend+financePanel(state)
   }
   if(page==='experiments')return experimentPanel(state)

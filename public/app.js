@@ -1,5 +1,5 @@
 
-import {$,esc,number,money,percent,title,dateLabel,option,action,empty,cap,card,simpleTable,icon,field,form,grid,select} from './ui.js'
+import {$,esc,number,money,percent,title,dateLabel,option,action,empty,cap,card,simpleTable,icon,field,form,grid,select,enableChartInspection} from './ui.js'
 import {navigation,basicView,filterBar} from './views.js'
 import {featureView,featureAction,featureForm,widgetView,chatMarkup} from './features.js'
 import {workspaceView,workspaceAction,workspaceForm,loginForm} from './workspace.js'
@@ -157,4 +157,5 @@ async function start(){
     main.innerHTML=error.status===401?'<section class="card stack"><h1>CampusFest Growth Center</h1>'+form('access',field('code','Evaluator access code','','password','required'),'Open demo workspace')+loginForm()+'</section>':'<section class="card error"><p>'+esc(error.message)+'</p>'+action('retry','Retry')+'</section>'
   }
 }
+enableChartInspection()
 start()

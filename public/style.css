@@ -12,11 +12,72 @@ main{max-width:1680px;margin:0 auto;padding:25px}.page-head{margin-bottom:19px;d
 .deadline-list{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid #dce6f8;display:grid;gap:15px}.deadline-list li{position:relative;display:grid;grid-template-columns:minmax(100px,145px) minmax(0,1fr);gap:8px}.deadline-list li:before{content:"";position:absolute;left:-20px;top:7px;width:10px;height:10px;background:#4361ee;border:2px solid white;border-radius:50%}.deadline-list time{font-weight:700;color:#465c78;padding-top:5px}@media(max-width:500px){.deadline-list li{grid-template-columns:1fr}}
 
 .card-header>button{flex:none;white-space:nowrap}
+.filter-actions{display:flex;gap:7px}
+.chart-plot{position:relative;min-width:0;container-type:inline-size}
+.chart [data-chart-point]{cursor:pointer;outline:none}
+.chart-dot{r:var(--point-radius);transition:r 120ms ease}
+.chart [data-active] .chart-dot,.chart [data-chart-point]:focus-visible .chart-dot{
+  r:calc(var(--point-radius) + 2.5px);
+  stroke:#142d4e;
+  stroke-width:2.5;
+  paint-order:stroke fill;
+  vector-effect:non-scaling-stroke;
+}
+.chart [data-active] .chart-bar,.chart [data-chart-point]:focus-visible .chart-bar{
+  stroke:#142d4e;
+  stroke-width:2;
+  vector-effect:non-scaling-stroke;
+}
+.chart-tooltip{
+  position:absolute;
+  z-index:2;
+  min-width:min(125px,100%);
+  max-width:min(240px,100%);
+  padding:7px 10px;
+  border:1px solid #35506f;
+  border-radius:8px;
+  background:#142d4e;
+  box-shadow:0 4px 12px #142d4e40;
+  color:#fff;
+  font-size:12px;
+  line-height:1.4;
+}
+.chart-tooltip:not([hidden]){display:grid;gap:2px}
+.chart-tooltip span{color:#e4edfb}
+.bar-line:hover .bar-fill,.bar-line:focus-visible .bar-fill{filter:brightness(.86)}
+.kpi{overflow-wrap:anywhere}
+.kpi strong{font-size:clamp(21px,2.3vw,27px)}
+@container (max-width:435px){
+  .chart text:nth-of-type(n){font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){.chart-dot{transition:none}}
+@media(min-width:741px) and (max-width:960px){
+  .span8{grid-column:span 12}
+  .span4{grid-column:span 6}
+  .kpis{gap:9px}
+  .kpi{padding:11px}
+}
 @media(max-width:740px){
+  #topbar{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .top-context select{width:100%;max-width:100%;text-overflow:ellipsis}
+  .top-actions .primary{display:inline-flex;gap:4px;align-items:center}
+  .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+  .filters label{display:grid;min-width:0}
+  .filters :is(input,select){width:100%;min-height:36px}
+  .filters .campaign-filter{grid-column:1/-1}
+  .filter-actions button{min-width:62px}
+  .filters .revision{justify-self:end;text-align:right}
+  .kpi strong{font-size:clamp(20px,5.7vw,24px)}
   .data-table[aria-label="Dashboard layout editor"] table{table-layout:fixed}
   .data-table[aria-label="Dashboard layout editor"] :is(th,td){white-space:normal;overflow-wrap:normal}
   .data-table[aria-label="Dashboard layout editor"] :is(th,td):nth-child(1){width:36%}
   .data-table[aria-label="Dashboard layout editor"] :is(th,td):nth-child(2){width:28%}
   .data-table[aria-label="Dashboard layout editor"] :is(th,td):nth-child(3){width:36%}
   .data-table[aria-label="Dashboard layout editor"] select{width:100%;padding-inline:4px}
+}
+@media(max-width:355px){
+  #topbar{grid-template-columns:minmax(0,1fr)}
+  .top-actions{justify-content:space-between}
+  .top-actions select{max-width:155px}
+  #sidebar{top:95px}
 }

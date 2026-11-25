@@ -10,13 +10,13 @@ Verified locally on Windows with Node 24.11.1, Python 3.12 in `.venv`, SQLite, P
 | `npm.cmd run seed` | Original workbook and assignment SHA-256 matched. All 11 workbook sheets parsed. Identified 26 exact repeated stable IDs and zero original rows in quarantine. |
 | `npm.cmd run build` | Strict TypeScript, Node syntax checks for server and browser source, and original file checks passed. The app runs TypeScript directly on Node. |
 | `npm.cmd test` | All 29 automated tests passed after adding Gemini, including provider selection, signed function-call replay, evidence repair and pending proposal confirmation. See the case coverage below. |
-| `npm.cmd run test:browser` | Passed the local browser workflow at 1440×900, 1024×768 and 390×844. Tested keyboard chart data and widget reorder, profile persistence, unavailable metrics, task reload, forecast, cancel/confirm, cross-origin denial and isolated reset. |
+| `npm.cmd run test:browser` | Passed the local browser workflow at 1440×900, 1024×768, 820×900, 390×844 and 320×740. Checked hover and touch values, point emphasis, tooltip containment, keyboard navigation and chart tables. Also tested widget reorder, profile persistence, unavailable metrics, task reload, forecast, cancel/confirm, cross-origin denial and isolated reset. |
 | Desktop axe scan in the browser suite | Zero reported violations on Overview under WCAG 2A, 2AA, 2.1A and 2.1AA tags. Other routes and assistive technologies require additional manual verification. |
 | `npm.cmd run eval:provider` | Explicit skip. This environment has no configured Gemini or OpenAI credentials. Mocked transport tests exercise the two adapters, evidence and approval mechanics separately. |
 | Docker Compose configuration validation | `docker compose --env-file .env.example config --quiet` succeeded with a local test password in the process environment. Docker reported inability to read the user's global Docker configuration. |
 | PostgreSQL container and hosted fresh-browser demo | Skipped. Docker Desktop's daemon was unavailable, and no managed database or deployment credentials were present. |
 
-Browser screenshots were generated locally under `test-results/`. The files are `dashboard-1440.png`, `dashboard-1024.png`, `dashboard-390.png`, `settings-390.png` and `forecast-1440.png`.
+Browser screenshots were generated locally under `test-results/`. The dashboard captures are named `dashboard-<width>.png`. Tooltip captures are `chart-tooltip-1440.png` and `chart-tooltip-390.png`. The suite also captures `settings-390.png` and `forecast-1440.png`.
 
 ## Original reconciliation
 

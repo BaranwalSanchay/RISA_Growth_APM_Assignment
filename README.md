@@ -20,7 +20,7 @@ To use Gemini, set `AI_PROVIDER=gemini` and `GEMINI_API_KEY` in `.env.local`, th
 
 ## Demo walkthrough
 
-1. Replay **14 March**, **15 March**, **11 April** and **20 April 2025**. Compare changes in targets, registered people, attendance and credits. Inspect the registered cohort and attributed campaign costs.
+1. Replay **14 March**, **15 March**, **11 April** and **20 April 2025**. Compare changes in targets, registered people, attendance and credits. Hover over or tap a chart mark to see its values. Use **Tab** to enter a chart, the arrow keys to move between marks, and **Esc** to dismiss the tooltip.
 2. In **Data Workspace**, upload `data/fixtures/renamed-growth.csv`. Confirm daily additive reporting, INR and Asia/Kolkata. The workbook-style aliases resolve to 450 reported registrations, 200 reported visitors and ₹38,000 spend. Fork the import and change source row 5, `net_inr`, to 12,000 to see the cost change to ₹205 per reported visitor. The original import remains ₹190.
 3. Upload the missing-attendance fixture and inspect unavailable visitor cost. Upload the inventory fixture as generic JSON and group the sum of `units` by category. To compare imports, align definitions, period and currency. Relationship approval checks the destination key for duplicates before any join.
 4. In **Budget & Forecast**, set 4,500 registrations, 90% strict show-up, zero walk-ins and a 4,000 cap. The projection is 4,050 before capacity and 4,000 constrained. Compare saved scenarios, inspect net spend, or evaluate a proposed allocation with explicit marginal efficiency.

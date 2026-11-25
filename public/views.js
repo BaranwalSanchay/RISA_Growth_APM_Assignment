@@ -72,7 +72,7 @@ const widget=(key,d,app)=>{
   if(key==='efficiency')return efficiency(d)
   if(key==='campaigns')return campaignTable(d,app)
   if(key==='risks')return risks(d)
-  if(key==='spend')return card('Posted spend','Scoped net marketing amount',lineChart(d.series,[['spend','Net spend','#4562ef']]),7)
+  if(key==='spend')return card('Posted spend','Scoped net marketing amount',lineChart(d.series,[['spend','Net spend','#4562ef',null,value=>money(value,d.currency)]]),7)
   if(key==='data_quality')return card('Data coverage','Availability and evidence',d.notices.map(notice=>'<p class="notice">'+esc(notice)+'</p>').join(''),5)
   if(key==='confirmed'||key==='capacity')return card(title(key),'Current metric',d.values[key==='confirmed'?'confirmed_people':'capacity']==null?empty('Unavailable in the selected dataset.'):'<strong>'+esc(number(d.values[key==='confirmed'?'confirmed_people':'capacity']))+'</strong>',4)
   if(key==='forecast'||key==='tasks'||key==='experiments')return app.widget?.(key)??''
@@ -111,6 +111,6 @@ function cohortMatrix(data){
 }
 export function filterBar(d,app) {
   const full=app.channels??d.byCampaign
-  return '<div class="filters"><form data-form="filters"><label>From <input type="date" name="from" value="'+esc(d.scope.from??'')+'"></label><label>As of <input type="date" name="asOf" value="'+esc(d.scope.asOf??'')+'"></label><label>Campaign <select name="campaign">'+option('','All campaigns',d.scope.campaign)+full.map(row=>option(row.id,row.name,d.scope.campaign)).join('')+'</select></label><button>Apply</button>'+action('clear-filter','Reset')+'</form><small class="revision">Version '+d.version+' · revision '+d.revision+(d.kind==='historical'?' · IST':'')+'</small></div>'
+  return '<div class="filters"><form data-form="filters"><label>From <input type="date" name="from" value="'+esc(d.scope.from??'')+'"></label><label>As of <input type="date" name="asOf" value="'+esc(d.scope.asOf??'')+'"></label><label class="campaign-filter">Campaign <select name="campaign">'+option('','All campaigns',d.scope.campaign)+full.map(row=>option(row.id,row.name,d.scope.campaign)).join('')+'</select></label><div class="filter-actions"><button>Apply</button>'+action('clear-filter','Reset')+'</div></form><small class="revision">Version '+d.version+' · revision '+d.revision+(d.kind==='historical'?' · IST':'')+'</small></div>'
 }
 export const methodLabels={historical:'Historical baseline',run_rate:'Run-rate',funnel:'Funnel',bottom_up:'Bottom-up',top_down:'Top-down'}

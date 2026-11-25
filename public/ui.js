@@ -24,6 +24,15 @@ const icons={
 export const icon=name=>'<svg viewBox="0 0 24 24" class="icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+(icons[name]??icons.trend)+'"/></svg>'
 const palette=['#4562ef','#0d9488','#8b5cf6','#cb7a19','#d95470','#117fa9','#519444','#7386a0']
 const legend=series=>'<div class="legend">'+series.map(([key,name,color])=>'<span><i class="swatch" style="--swatch:'+color+'"></i>'+esc(name)+'</span>').join('')+'</div>'
+function chartPoint(index,x,y,heading,coordinates,shape) {
+  return '<g data-chart-point data-x="'+x+'" data-y="'+y+'" data-heading="'+esc(heading)+'" data-coordinates="'+esc(JSON.stringify(coordinates))+
+    '" role="button" tabindex="'+(index===0?'0':'-1')+'" aria-label="'+esc([heading,...coordinates.map(([label,value])=>label+' '+value)].join(', '))+'">'+shape+'</g>'
+}
+const chartDot=(x,y,radius,color)=>'<circle class="chart-dot" cx="'+x+'" cy="'+y+'" r="'+radius+'" style="--point-radius:'+radius+'px" fill="'+color+'"/>'
+function chartPlot(width,height,label,content) {
+  return '<div class="chart-plot"><svg class="chart" viewBox="0 0 '+width+' '+height+'" role="group" aria-label="'+esc(label)+
+    '. Use arrow keys to inspect values.">'+content+'</svg><div class="chart-tooltip" aria-hidden="true" hidden></div></div>'
+}
 export function lineChart(rows,series) {
   if(!rows.length||!series.some(([key])=>rows.some(row=>Number.isFinite(row[key]))))return empty('No observations for this chart in the selected scope.')
   const width=620,height=238,left=47,right=13,top=13,bottom=35
@@ -34,19 +43,20 @@ export function lineChart(rows,series) {
   const ticks=[0,.25,.5,.75,1].map(part=>min+(max-min)*part)
   const lines=ticks.map(value=>'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+y(value)+'" y2="'+y(value)+'" stroke="#e6ecf4"/><text x="'+(left-6)+'" y="'+(y(value)+4)+'" text-anchor="end">'+esc(number(Math.round(value)))+'</text>').join('')
   const labels=rows.filter((row,index)=>index===0||index===rows.length-1||index % Math.max(2,Math.ceil(rows.length/4))===0 && index < rows.length-2).map(row=>'<text x="'+x(rows.indexOf(row))+'" y="'+(height-10)+'" text-anchor="'+(row===rows.at(-1)?'end':'middle')+'">'+esc(dateLabel(row.day).replace(/ \d{4}$/,''))+'</text>').join('')
-  const paths=series.map(([key,label,color,dash])=>{
+  let pointIndex=0
+  const paths=series.map(([key,label,color,dash,formatter=number])=>{
     let path='',active=false
     const markers=rows.map((row,index)=>{
       if(!Number.isFinite(row[key])){active=false;return ''}
       const px=x(index),py=y(row[key])
       path+=(active?' L':' M')+px+' '+py
       active=true
-      return '<circle cx="'+px+'" cy="'+py+'" r="3" fill="'+color+'"><title>'+esc(dateLabel(row.day)+' · '+label+' · '+number(row[key]))+'</title></circle>'
+      return chartPoint(pointIndex++,px,py,dateLabel(row.day),[[label,formatter(row[key])]],chartDot(px,py,3,color))
     }).join('')
     const area=key==='registrations'&&rows.every(row=>Number.isFinite(row[key]))&&rows.length>1?'<path d="'+path+' L'+x(rows.length-1)+' '+y(0)+' L'+x(0)+' '+y(0)+' Z" fill="'+color+'" opacity=".07"/>':''
     return area+'<path d="'+path+'" stroke="'+color+'" stroke-width="2.5" fill="none" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/>'+markers
   }).join('')
-  return '<svg class="chart" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(series.map(item=>item[1]).join(', '))+'">'+lines+labels+paths+'</svg>'+legend(series)+dataAlt(['Date',...series.map(item=>esc(item[1]))],rows.map(row=>[esc(dateLabel(row.day)),...series.map(([key])=>esc(number(row[key])))]))
+  return chartPlot(width,height,series.map(item=>item[1]).join(', '),lines+labels+paths)+legend(series)+dataAlt(['Date',...series.map(item=>esc(item[1]))],rows.map(row=>[esc(dateLabel(row.day)),...series.map(([key,,,,format=number])=>esc(format(row[key])))]))
 }
 export function bars(rows,format=number,click='') {
   const acceptable=rows.filter(row=>row.value!=null&&row.value>=0)
@@ -61,8 +71,13 @@ export function scatter(rows,currency) {
   const points=rows.filter(row=>row.spend!==null&&row.visitors!==null&&row.spend>=0&&row.id!=='unattributed')
   if(!points.length)return empty('The scatter needs spend and visitor observations.')
   const maxSpend=Math.max(...points.map(p=>p.spend),1),maxVisitors=Math.max(...points.map(p=>p.visitors),1)
-  return '<svg class="chart" viewBox="0 0 520 185" role="img" aria-label="Spend versus visitors">'+[25,60,95,130].map(y=>'<path d="M38 '+y+'H503" stroke="#e4ebf5"/>').join('')+
-    '<text x="38" y="16">Visitors</text><text x="410" y="164">Net spend</text>'+points.map((p,i)=>'<circle cx="'+(43+p.spend/maxSpend*441)+'" cy="'+(137-p.visitors/maxVisitors*106)+'" r="7" fill="'+palette[i%palette.length]+'"><title>'+esc(p.name+' · '+money(p.spend,currency)+' · '+number(p.visitors)+' visitors')+'</title></circle>').join('')+'</svg>'+dataAlt(['Campaign','Spend','Visitors'],points.map(p=>[esc(p.name),esc(money(p.spend,currency)),esc(number(p.visitors))]))
+  const marks=points.map((point,index)=>{
+    const x=43+point.spend/maxSpend*441, y=137-point.visitors/maxVisitors*106
+    return chartPoint(index,x,y,point.name,[['Net spend',money(point.spend,currency)],['Visitors',number(point.visitors)]],chartDot(x,y,7,palette[index%palette.length]))
+  }).join('')
+  const axis=[25,60,95,130].map(y=>'<path d="M38 '+y+'H503" stroke="#e4ebf5"/>').join('')+
+    '<text x="38" y="16">Visitors</text><text x="410" y="164">Net spend</text>'
+  return chartPlot(520,185,'Spend versus visitors',axis+marks)+dataAlt(['Campaign','Spend','Visitors'],points.map(p=>[esc(p.name),esc(money(p.spend,currency)),esc(number(p.visitors))]))
 }
 
 
@@ -82,10 +97,131 @@ export function waterfall(points,currency){
   const bars=rows.map((row,index)=>{
     const color=row.change<0?'#ab4438':'#0d8278'
     const top=Math.min(y(row.before),y(row.after)),height=Math.max(2,Math.abs(y(row.after)-y(row.before)))
-    return '<rect x="'+x(index)+'" y="'+top+'" width="'+barWidth+'" height="'+height+'" rx="2" fill="'+color+'"><title>'+esc(dateLabel(row.day)+' · '+money(row.change,currency)+' change · '+money(row.after,currency)+' cumulative')+'</title></rect>'+
+    const bar='<rect class="chart-bar" x="'+x(index)+'" y="'+top+'" width="'+barWidth+'" height="'+height+'" rx="2" fill="'+color+'"/>'
+    return chartPoint(index,x(index)+barWidth/2,top,dateLabel(row.day),[['Change',money(row.change,currency)],['Cumulative spend',money(row.after,currency)]],bar)+
       (index<rows.length-1?'<path d="M'+(x(index)+barWidth)+' '+y(row.after)+'H'+x(index+1)+'" stroke="#8798ab" stroke-dasharray="3 3"/>':'')+
       (index===0||index===rows.length-1||index%Math.max(2,Math.ceil(rows.length/4))===0?'<text x="'+x(index)+'" y="179">'+esc(dateLabel(row.day).replace(/ \d{4}$/,''))+'</text>':'')
   }).join('')
-  return '<svg class="chart" viewBox="0 0 760 192" role="img" aria-label="Posted spend waterfall showing debits and credits"><path d="M31 '+y(0)+'H740" stroke="#d5dfec"/><text x="29" y="20">'+esc(money(max,currency))+'</text>'+bars+'</svg>'+
+  return chartPlot(760,192,'Posted spend waterfall showing debits and credits','<path d="M31 '+y(0)+'H740" stroke="#d5dfec"/><text x="29" y="20">'+esc(money(max,currency))+'</text>'+bars)+
     dataAlt(['Period ending','Change from prior display cutoff','Cumulative spend'],rows.map(row=>[esc(dateLabel(row.day)),esc(money(row.change,currency)),esc(money(row.after,currency))]))
+}
+
+export function enableChartInspection(){
+  const pointSelector='[data-chart-point]'
+  const plotSelector='.chart-plot'
+  let active, pinned=false
+
+  const locate=(point,matrix)=>new DOMPoint(Number(point.dataset.x),Number(point.dataset.y)).matrixTransform(matrix)
+  const points=plot=>[...plot.querySelectorAll(pointSelector)]
+  function hide(){
+    if(!active)return
+    const plot=active.closest(plotSelector)
+    active.removeAttribute('data-active')
+    if(plot)plot.querySelector('.chart-tooltip').hidden=true
+    active=null
+    pinned=false
+  }
+  function position(){
+    if(!active?.isConnected){hide();return}
+    const plot=active.closest(plotSelector)
+    const tip=plot.querySelector('.chart-tooltip')
+    const matrix=active.ownerSVGElement.getScreenCTM()
+    if(!matrix)return
+    const anchor=locate(active,matrix)
+    const frame=plot.getBoundingClientRect()
+    const x=anchor.x-frame.left,y=anchor.y-frame.top
+    const gap=8
+    tip.style.left=Math.max(0,Math.min(frame.width-tip.offsetWidth,x-tip.offsetWidth/2))+'px'
+    tip.style.top=(y-tip.offsetHeight-gap>=0?y-tip.offsetHeight-gap:y+gap)+'px'
+  }
+  function show(point,pin=false){
+    if(active===point){pinned ||= pin;return}
+    hide()
+    active=point
+    pinned=pin
+    point.setAttribute('data-active','')
+    const plot=point.closest(plotSelector)
+    const tip=plot.querySelector('.chart-tooltip')
+    const label=document.createElement('strong')
+    label.textContent=point.dataset.heading
+    tip.replaceChildren(label)
+    const coincident=points(plot).filter(other=>other.dataset.x===point.dataset.x&&other.dataset.y===point.dataset.y&&other.dataset.heading===point.dataset.heading)
+    for(const mark of [point,...coincident.filter(other=>other!==point)]){
+      for(const [name,value] of JSON.parse(mark.dataset.coordinates)){
+        const row=document.createElement('span')
+        row.textContent=name+' · '+value
+        tip.append(row)
+      }
+    }
+    tip.hidden=false
+    position()
+  }
+  function hit(event,plot,radius){
+    const direct=event.target.closest(pointSelector)
+    if(direct)return direct
+    const matrix=plot.querySelector('svg').getScreenCTM()
+    if(!matrix)return null
+    let closest=null,distance=radius*radius
+    for(const point of points(plot)){
+      const {x,y}=locate(point,matrix)
+      const squared=(event.clientX-x)**2+(event.clientY-y)**2
+      if(squared<distance){closest=point;distance=squared}
+    }
+    return closest
+  }
+  document.addEventListener('pointermove',event=>{
+    if(active&&!active.isConnected)hide()
+    if(event.pointerType==='touch'||pinned||event.target.closest('.chart-tooltip'))return
+    const plot=event.target.closest(plotSelector)
+    if(!plot)return
+    const point=hit(event,plot,15)
+    if(point)show(point)
+    else if(document.activeElement!==active)hide()
+  })
+  document.addEventListener('pointerout',event=>{
+    const plot=event.target.closest(plotSelector)
+    if(plot&&active?.closest(plotSelector)===plot&&!pinned&&document.activeElement!==active&&
+      !(event.relatedTarget instanceof Node&&plot.contains(event.relatedTarget)))hide()
+  })
+  document.addEventListener('click',event=>{
+    if(event.target.closest('.chart-tooltip'))return
+    const plot=event.target.closest(plotSelector)
+    const point=plot?hit(event,plot,24):null
+    if(!point||active===point&&pinned)hide()
+    else show(point,true)
+  })
+  document.addEventListener('focusin',event=>{
+    const point=event.target.closest(pointSelector)
+    if(point){
+      const previous=point.closest(plotSelector).querySelector(pointSelector+'[tabindex="0"]')
+      previous?.setAttribute('tabindex','-1')
+      point.setAttribute('tabindex','0')
+      show(point)
+    }else if(!pinned)hide()
+  })
+  document.addEventListener('focusout',event=>{
+    if(event.target===active&&!pinned)hide()
+  })
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&active){
+      hide()
+      if(event.target.closest(plotSelector))event.stopPropagation()
+      return
+    }
+    const point=event.target.closest(pointSelector)
+    if(!point)return
+    if(event.key==='Enter'||event.key===' '){
+      event.preventDefault()
+      show(point)
+      return
+    }
+    const items=points(point.closest(plotSelector)),index=items.indexOf(point)
+    const target={ArrowLeft:index-1,ArrowUp:index-1,ArrowRight:index+1,ArrowDown:index+1,Home:0,End:items.length-1}[event.key]
+    if(target===undefined)return
+    event.preventDefault()
+    const next=items[Math.max(0,Math.min(items.length-1,target))]
+    next.focus()
+    show(next)
+  })
+  window.addEventListener('resize',position)
 }
