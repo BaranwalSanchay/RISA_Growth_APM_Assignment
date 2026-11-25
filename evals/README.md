@@ -36,3 +36,7 @@ Manual demo script: select historical 20 Apr; ask paid vs college; follow up ₹
 
 ## V2 additional suite
 Run all 34 cases V01–V34 from `adaptive-evals.json` in addition to original E01–E28 (62 scenarios total). `data/fixtures/README.md` supplies mapping assumptions and independent numerical expectations. Test original dataset and modified/renamed/missing/unknown uploads, multiple modes, AI-generated charts, persistence, roles and layout. Real-model tests must record actual model/provider, scope, tool evidence and response; do not conflate mocked integration tests with real AI tests. Use `demo-walkthrough.md`.
+
+## Theme acceptance
+
+Run `npm.cmd run test:themes` for the application checks in [TH01–TH18](theme-evals.md). The separate [token reference](theme-token-contrast.json) covers declared color pairs. See the [actual execution report](../docs/EVAL_RESULTS.md) for rendered contrast, theme screenshots and regression results.

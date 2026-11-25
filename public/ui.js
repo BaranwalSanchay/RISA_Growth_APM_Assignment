@@ -1,4 +1,5 @@
 
+import {categoryStyle,seriesStyle} from './chart-theme.js'
 export const esc = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))
 export const $ = selector => document.querySelector(selector)
 export const number = value => value==null?'—':new Intl.NumberFormat('en-IN',{maximumFractionDigits:2}).format(value)
@@ -24,12 +25,9 @@ const icons={
 export const icon=name=>'<svg viewBox="0 0 24 24" class="icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+(icons[name]??icons.trend)+'"/></svg>'
 icons.reset='M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6'
 icons.grip='M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01'
-const palette=['#4562ef','#0d9488','#8b5cf6','#cb7a19','#d95470','#117fa9','#519444','#7386a0']
-export const campaignColor=(id,campaigns)=>{
-  const index=campaigns.findIndex(row=>row.id===id)
-  return palette[(index<0?[...id].reduce((sum,char)=>sum+char.codePointAt(0),0):index)%palette.length]
-}
-const legend=series=>'<div class="legend">'+series.map(([key,name,color])=>'<span><i class="swatch" style="--swatch:'+color+'"></i>'+esc(name)+'</span>').join('')+'</div>'
+icons.palette='M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-3.7 1.6 1.6 0 0 1 1-2.9h2a4 4 0 0 0 4-4c0-4.1-4.1-7.4-9-7.4z M7 12h.01m2-5h.01m5 0h.01m4 3h.01'
+icons.check='M5 12l4 4L19 6'
+const legend=series=>'<div class="legend">'+series.map(([key,name,kind='actual'])=>'<span><i class="swatch" data-series-kind="'+kind+'" style="--swatch:'+seriesStyle(kind,key).color+'"></i>'+esc(name)+'</span>').join('')+'</div>'
 function chartPoint(index,x,y,heading,coordinates,shape) {
   return '<g data-chart-point data-x="'+x+'" data-y="'+y+'" data-heading="'+esc(heading)+'" data-coordinates="'+esc(JSON.stringify(coordinates))+
     '" role="button" tabindex="'+(index===0?'0':'-1')+'" aria-label="'+esc([heading,...coordinates.map(([label,value])=>label+' '+value)].join(', '))+'">'+shape+'</g>'
@@ -39,7 +37,7 @@ function chartPlot(width,height,label,content) {
   return '<div class="chart-plot"><svg class="chart" viewBox="0 0 '+width+' '+height+'" role="group" aria-label="'+esc(label)+
     '. Use arrow keys to inspect values.">'+content+'</svg><div class="chart-tooltip" aria-hidden="true" hidden></div></div>'
 }
-export function lineChart(rows,series) {
+export function lineChart(rows,series,{xLabel='Date',formatX=dateLabel}={}) {
   if(!rows.length||!series.some(([key])=>rows.some(row=>Number.isFinite(row[key]))))return empty('No observations for this chart in the selected scope.')
   const width=620,height=238,left=47,right=13,top=13,bottom=35
   const values=series.flatMap(([key])=>rows.map(row=>row[key])).filter(Number.isFinite)
@@ -47,42 +45,46 @@ export function lineChart(rows,series) {
   const x=index=>left+index/Math.max(1,rows.length-1)*(width-left-right)
   const y=value=>top+(max-value)/(max-min)*(height-top-bottom)
   const ticks=[0,.25,.5,.75,1].map(part=>min+(max-min)*part)
-  const lines=ticks.map(value=>'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+y(value)+'" y2="'+y(value)+'" stroke="#e6ecf4"/><text x="'+(left-6)+'" y="'+(y(value)+4)+'" text-anchor="end">'+esc(number(Math.round(value)))+'</text>').join('')
-  const labels=rows.filter((row,index)=>index===0||index===rows.length-1||index % Math.max(2,Math.ceil(rows.length/4))===0 && index < rows.length-2).map(row=>'<text x="'+x(rows.indexOf(row))+'" y="'+(height-10)+'" text-anchor="'+(row===rows.at(-1)?'end':'middle')+'">'+esc(dateLabel(row.day).replace(/ \d{4}$/,''))+'</text>').join('')
+  const lines=ticks.map(value=>'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+y(value)+'" y2="'+y(value)+'" stroke="var(--gc-grid)"/><text x="'+(left-6)+'" y="'+(y(value)+4)+'" text-anchor="end">'+esc(number(Math.round(value)))+'</text>').join('')
+  const labels=rows.filter((row,index)=>index===0||index===rows.length-1||index % Math.max(2,Math.ceil(rows.length/4))===0 && index < rows.length-2).map(row=>'<text x="'+x(rows.indexOf(row))+'" y="'+(height-10)+'" text-anchor="'+(row===rows.at(-1)?'end':'middle')+'">'+esc(formatX(row.day).replace(/ \d{4}$/,''))+'</text>').join('')
   let pointIndex=0
-  const paths=series.map(([key,label,color,dash,formatter=number])=>{
+  const paths=series.map(([key,label,kind='actual',formatter=number])=>{
+    const {color,dash}=seriesStyle(kind,key)
     let path='',active=false
     const markers=rows.map((row,index)=>{
       if(!Number.isFinite(row[key])){active=false;return ''}
       const px=x(index),py=y(row[key])
       path+=(active?' L':' M')+px+' '+py
       active=true
-      return chartPoint(pointIndex++,px,py,dateLabel(row.day),[[label,formatter(row[key])]],chartDot(px,py,3,color))
+      return chartPoint(pointIndex++,px,py,formatX(row.day),[[label,formatter(row[key])]],chartDot(px,py,3,color))
     }).join('')
     const area=key==='registrations'&&rows.every(row=>Number.isFinite(row[key]))&&rows.length>1?'<path d="'+path+' L'+x(rows.length-1)+' '+y(0)+' L'+x(0)+' '+y(0)+' Z" fill="'+color+'" opacity=".07"/>':''
-    return area+'<path d="'+path+'" stroke="'+color+'" stroke-width="2.5" fill="none" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/>'+markers
+    return area+'<path data-series-kind="'+kind+'" d="'+path+'" stroke="'+color+'" stroke-width="2.5" fill="none" '+(dash?'stroke-dasharray="'+dash+'" stroke-linecap="round"':'')+'/>'+markers
   }).join('')
-  return chartPlot(width,height,series.map(item=>item[1]).join(', '),lines+labels+paths)+legend(series)+dataAlt(['Date',...series.map(item=>esc(item[1]))],rows.map(row=>[esc(dateLabel(row.day)),...series.map(([key,,,,format=number])=>esc(format(row[key])))]))
+  return chartPlot(width,height,series.map(item=>item[1]).join(', '),lines+labels+paths)+legend(series)+dataAlt([esc(xLabel),...series.map(item=>esc(item[1]))],rows.map(row=>[esc(formatX(row.day)),...series.map(([key,,,format=number])=>esc(format(row[key])))]))
 }
-export function bars(rows,format=number,click='',selected='') {
+export function bars(rows,format=number,click='',selected='',catalog=[]) {
   const acceptable=rows.filter(row=>row.value!=null&&row.value>=0)
   if(!acceptable.length)return empty('No eligible values for this chart.')
   const max=Math.max(1,...acceptable.map(row=>row.value))
-  return '<div class="bars">'+acceptable.map((row,index)=>{
-    const body='<span class="split"><span>'+esc(row.name)+'</span><strong>'+esc(format(row.value))+'</strong></span><span class="bar-track"><i class="bar-fill" style="width:'+(row.value/max*100)+'%;--bar:'+(row.color??palette[index%palette.length])+'"></i></span>'
+  return '<div class="bars">'+acceptable.map(row=>{
+    const {slot,color,pattern}=categoryStyle(row.id??row.name,catalog)
+    const body='<span class="split"><span>'+esc(row.name)+'</span><strong>'+esc(format(row.value))+'</strong></span><span class="bar-track"><i class="bar-fill'+(pattern?' patterned':'')+'" data-palette-slot="'+slot+'" style="width:'+(row.value/max*100)+'%;--bar:'+color+'"></i></span>'
     return click?'<button type="button" class="bar-btn bar-line" data-action="'+esc(click)+'" data-value="'+esc(row.id)+'" aria-pressed="'+String(row.id===selected)+'">'+body+'</button>':'<div class="bar-line">'+body+'</div>'
   }).join('')+'</div>'+dataAlt(['Group','Value'],acceptable.map(row=>[esc(row.name),esc(format(row.value))]))
 }
-export function scatter(rows,currency,scaleRows=rows) {
+export function scatter(rows,currency,scaleRows=rows,catalog=[]) {
   const points=rows.filter(row=>row.spend!==null&&row.visitors!==null&&row.spend>=0&&row.id!=='unattributed')
   if(!points.length)return empty('The scatter needs spend and visitor observations.')
   const scale=[...points,...scaleRows.filter(row=>Number.isFinite(row.spend)&&Number.isFinite(row.visitors)&&row.id!=='unattributed')]
   const maxSpend=Math.max(...scale.map(p=>p.spend),1),maxVisitors=Math.max(...scale.map(p=>p.visitors),1)
   const marks=points.map((point,index)=>{
     const x=43+point.spend/maxSpend*441, y=137-point.visitors/maxVisitors*106
-    return chartPoint(index,x,y,point.name,[['Net spend',money(point.spend,currency)],['Visitors',number(point.visitors)]],chartDot(x,y,7,point.color??palette[index%palette.length]))
+    const {slot,color,pattern}=categoryStyle(point.id,catalog)
+    const shape=pattern?'<path class="chart-category-shape" fill="'+color+'" d="M'+x+' '+(y-8)+' l8 8 -8 8 -8 -8 z"/>':chartDot(x,y,7,color)
+    return chartPoint(index,x,y,point.name,[['Net spend',money(point.spend,currency)],['Visitors',number(point.visitors)]],'<g data-palette-slot="'+slot+'">'+shape+'</g>')
   }).join('')
-  const axis=[25,60,95,130].map(y=>'<path d="M38 '+y+'H503" stroke="#e4ebf5"/>').join('')+
+  const axis=[25,60,95,130].map(y=>'<path d="M38 '+y+'H503" stroke="var(--gc-grid)"/>').join('')+
     '<text x="38" y="16">Visitors</text><text x="410" y="164">Net spend</text>'
   return chartPlot(520,185,'Spend versus visitors',axis+marks)+dataAlt(['Campaign','Spend','Visitors'],points.map(p=>[esc(p.name),esc(money(p.spend,currency)),esc(number(p.visitors))]))
 }
@@ -102,14 +104,14 @@ export function waterfall(points,currency){
   const x=index=>55+index*650/rows.length
   const barWidth=Math.min(35,460/rows.length)
   const bars=rows.map((row,index)=>{
-    const color=row.change<0?'#ab4438':'#0d8278'
+    const color=row.change<0?'var(--gc-danger)':'var(--gc-actual)'
     const top=Math.min(y(row.before),y(row.after)),height=Math.max(2,Math.abs(y(row.after)-y(row.before)))
     const bar='<rect class="chart-bar" x="'+x(index)+'" y="'+top+'" width="'+barWidth+'" height="'+height+'" rx="2" fill="'+color+'"/>'
     return chartPoint(index,x(index)+barWidth/2,top,dateLabel(row.day),[['Change',money(row.change,currency)],['Cumulative spend',money(row.after,currency)]],bar)+
-      (index<rows.length-1?'<path d="M'+(x(index)+barWidth)+' '+y(row.after)+'H'+x(index+1)+'" stroke="#8798ab" stroke-dasharray="3 3"/>':'')+
+      (index<rows.length-1?'<path d="M'+(x(index)+barWidth)+' '+y(row.after)+'H'+x(index+1)+'" stroke="var(--gc-target)" stroke-dasharray="3 3"/>':'')+
       (index===0||index===rows.length-1||index%Math.max(2,Math.ceil(rows.length/4))===0?'<text x="'+x(index)+'" y="179">'+esc(dateLabel(row.day).replace(/ \d{4}$/,''))+'</text>':'')
   }).join('')
-  return chartPlot(760,192,'Posted spend waterfall showing debits and credits','<path d="M31 '+y(0)+'H740" stroke="#d5dfec"/><text x="29" y="20">'+esc(money(max,currency))+'</text>'+bars)+
+  return chartPlot(760,192,'Posted spend waterfall showing debits and credits','<path d="M31 '+y(0)+'H740" stroke="var(--gc-grid)"/><text x="29" y="20">'+esc(money(max,currency))+'</text>'+bars)+
     dataAlt(['Period ending','Change from prior display cutoff','Cumulative spend'],rows.map(row=>[esc(dateLabel(row.day)),esc(money(row.change,currency)),esc(money(row.after,currency))]))
 }
 

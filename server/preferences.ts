@@ -5,12 +5,17 @@ import {readJson,fail,instant} from './ingestion.ts'
 import {modes} from './ai.ts'
 import {methods} from './decisions.ts'
 import {text} from './execution.ts'
+import {defaultTheme,normalizeTheme,validTheme} from './themes.ts'
 
 const profileDefaults=readJson('data/profile-defaults.json')
 const growthLayout=['kpis','trend','funnel','budget','efficiency','risks','campaigns','forecast','critical_tasks']
 export const widgetKeys=[...new Set<string>([...growthLayout,...Object.values(profileDefaults.roles).flat() as string[]])]
-const defaultPrefs=(session:Identity)=>({revision:0,widgets:session.actor==='growth_lead'?growthLayout:profileDefaults.roles[session.actor] as string[],density:'comfortable',mode:'auto',method:'funnel',views:[]})
-const own=(state:Awaited<ReturnType<typeof workspace>>,session:Identity)=>state.preferences[ownerKey(session)]??defaultPrefs(session)
+const defaultPrefs=(session:Identity)=>({revision:0,widgets:session.actor==='growth_lead'?growthLayout:profileDefaults.roles[session.actor] as string[],density:'comfortable',mode:'auto',method:'funnel',views:[],themeId:defaultTheme})
+const own=(state:Awaited<ReturnType<typeof workspace>>,session:Identity)=>{
+  const saved=state.preferences[ownerKey(session)]
+  return {...defaultPrefs(session),...saved,themeId:normalizeTheme(saved?.themeId)}
+}
+export async function userTheme(session:Identity){return own(await workspace(session),session).themeId}
 type Input=Record<string,any>
 function filters(input:Input={}){
   const result:Input={}
@@ -23,11 +28,14 @@ function filters(input:Input={}){
   return result
 }
 export function savePreferences(session:Identity,input:Input){
+  const themeId=input.themeId
+  if(Object.hasOwn(input,'themeId')&&!validTheme(themeId))fail('Choose a supported dashboard theme')
   return mutate(session,state=>{
     const before=own(state,session)
     if(input.revision!==before.revision)fail('Preferences changed. Reload the profile and retry.',409)
     let after:Input={...before}
-    if(input.reset)after={...defaultPrefs(session),views:before.views}
+    if(validTheme(themeId))after.themeId=themeId
+    else if(input.reset)after={...defaultPrefs(session),views:before.views,themeId:before.themeId}
     else if(input.viewAction==='save'){
       const dataset=input.dataset
       if(!['historical','plan'].includes(dataset)&&!state.datasets.some(row=>row.id===dataset))fail('Choose a dataset in your workspace')

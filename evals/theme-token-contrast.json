@@ -1,0 +1,899 @@
+{
+  "scope": "Token pair contrast only; not a runtime WCAG audit. Chart adjacency, focus on every background, and visual states require browser testing.",
+  "results": [
+    {
+      "theme": "classic",
+      "checks": [
+        {
+          "pair": "text/canvas",
+          "contrast": 12.923,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "text/surface",
+          "contrast": 13.86,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "text/surfaceAlt",
+          "contrast": 12.096,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/canvas",
+          "contrast": 6.048,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/surface",
+          "contrast": 6.487,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/surfaceAlt",
+          "contrast": 5.661,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "sidebarText/sidebar",
+          "contrast": 12.923,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "onAccent/accent",
+          "contrast": 6.336,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "success/surface",
+          "contrast": 6.561,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "warning/surface",
+          "contrast": 6.232,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "danger/surface",
+          "contrast": 6.497,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "info/surface",
+          "contrast": 6.504,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "chart-1/surface",
+          "contrast": 6.336,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-2/surface",
+          "contrast": 4.789,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-3/surface",
+          "contrast": 5.505,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-4/surface",
+          "contrast": 5.183,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-5/surface",
+          "contrast": 5.062,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-6/surface",
+          "contrast": 5.981,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-7/surface",
+          "contrast": 5.102,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-8/surface",
+          "contrast": 5.983,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "actual/surface",
+          "contrast": 4.789,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "target/surface",
+          "contrast": 5.981,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "forecast/surface",
+          "contrast": 5.505,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "focus/surface",
+          "contrast": 6.336,
+          "minimum": 3,
+          "pass": true
+        }
+      ]
+    },
+    {
+      "theme": "ocean",
+      "checks": [
+        {
+          "pair": "text/canvas",
+          "contrast": 11.525,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "text/surface",
+          "contrast": 12.71,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "text/surfaceAlt",
+          "contrast": 10.84,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/canvas",
+          "contrast": 5.757,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/surface",
+          "contrast": 6.349,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/surfaceAlt",
+          "contrast": 5.415,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "sidebarText/sidebar",
+          "contrast": 11.294,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "onAccent/accent",
+          "contrast": 5.887,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "success/surface",
+          "contrast": 6.561,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "warning/surface",
+          "contrast": 6.232,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "danger/surface",
+          "contrast": 6.497,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "info/surface",
+          "contrast": 6.504,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "chart-1/surface",
+          "contrast": 5.887,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-2/surface",
+          "contrast": 5.054,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-3/surface",
+          "contrast": 6.015,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-4/surface",
+          "contrast": 5.418,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-5/surface",
+          "contrast": 5.552,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-6/surface",
+          "contrast": 6.375,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-7/surface",
+          "contrast": 5.587,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-8/surface",
+          "contrast": 5.343,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "actual/surface",
+          "contrast": 5.054,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "target/surface",
+          "contrast": 5.509,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "forecast/surface",
+          "contrast": 6.015,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "focus/surface",
+          "contrast": 5.887,
+          "minimum": 3,
+          "pass": true
+        }
+      ]
+    },
+    {
+      "theme": "botanical",
+      "checks": [
+        {
+          "pair": "text/canvas",
+          "contrast": 11.001,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "text/surface",
+          "contrast": 12.03,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "text/surfaceAlt",
+          "contrast": 10.202,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/canvas",
+          "contrast": 5.874,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/surface",
+          "contrast": 6.423,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/surfaceAlt",
+          "contrast": 5.447,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "sidebarText/sidebar",
+          "contrast": 9.032,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "onAccent/accent",
+          "contrast": 6.424,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "success/surface",
+          "contrast": 6.561,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "warning/surface",
+          "contrast": 6.232,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "danger/surface",
+          "contrast": 6.497,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "info/surface",
+          "contrast": 6.504,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "chart-1/surface",
+          "contrast": 6.424,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-2/surface",
+          "contrast": 4.919,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-3/surface",
+          "contrast": 5.739,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-4/surface",
+          "contrast": 5.319,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-5/surface",
+          "contrast": 5.286,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-6/surface",
+          "contrast": 5.526,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-7/surface",
+          "contrast": 4.89,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-8/surface",
+          "contrast": 5.633,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "actual/surface",
+          "contrast": 5.063,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "target/surface",
+          "contrast": 5.749,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "forecast/surface",
+          "contrast": 5.739,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "focus/surface",
+          "contrast": 6.424,
+          "minimum": 3,
+          "pass": true
+        }
+      ]
+    },
+    {
+      "theme": "iris",
+      "checks": [
+        {
+          "pair": "text/canvas",
+          "contrast": 12.725,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "text/surface",
+          "contrast": 13.958,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "text/surfaceAlt",
+          "contrast": 11.654,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/canvas",
+          "contrast": 6.161,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/surface",
+          "contrast": 6.758,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/surfaceAlt",
+          "contrast": 5.643,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "sidebarText/sidebar",
+          "contrast": 11.894,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "onAccent/accent",
+          "contrast": 6.943,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "success/surface",
+          "contrast": 6.561,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "warning/surface",
+          "contrast": 6.232,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "danger/surface",
+          "contrast": 6.497,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "info/surface",
+          "contrast": 6.504,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "chart-1/surface",
+          "contrast": 6.943,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-2/surface",
+          "contrast": 4.953,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-3/surface",
+          "contrast": 5.958,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-4/surface",
+          "contrast": 5.386,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-5/surface",
+          "contrast": 5.798,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-6/surface",
+          "contrast": 5.568,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-7/surface",
+          "contrast": 6.34,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-8/surface",
+          "contrast": 5.76,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "actual/surface",
+          "contrast": 4.953,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "target/surface",
+          "contrast": 6.323,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "forecast/surface",
+          "contrast": 6.558,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "focus/surface",
+          "contrast": 6.943,
+          "minimum": 3,
+          "pass": true
+        }
+      ]
+    },
+    {
+      "theme": "graphite",
+      "checks": [
+        {
+          "pair": "text/canvas",
+          "contrast": 16.14,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "text/surface",
+          "contrast": 13.667,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "text/surfaceAlt",
+          "contrast": 11.457,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/canvas",
+          "contrast": 9.731,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/surface",
+          "contrast": 8.24,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/surfaceAlt",
+          "contrast": 6.907,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "sidebarText/sidebar",
+          "contrast": 15.52,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "onAccent/accent",
+          "contrast": 9.756,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "success/surface",
+          "contrast": 9.799,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "warning/surface",
+          "contrast": 10.046,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "danger/surface",
+          "contrast": 7.964,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "info/surface",
+          "contrast": 8.703,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "chart-1/surface",
+          "contrast": 8.178,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-2/surface",
+          "contrast": 8.469,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-3/surface",
+          "contrast": 7.157,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-4/surface",
+          "contrast": 10.039,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-5/surface",
+          "contrast": 7.309,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-6/surface",
+          "contrast": 7.557,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-7/surface",
+          "contrast": 9.781,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-8/surface",
+          "contrast": 7.917,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "actual/surface",
+          "contrast": 8.469,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "target/surface",
+          "contrast": 7.418,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "forecast/surface",
+          "contrast": 7.157,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "focus/surface",
+          "contrast": 8.178,
+          "minimum": 3,
+          "pass": true
+        }
+      ]
+    },
+    {
+      "theme": "midnight",
+      "checks": [
+        {
+          "pair": "text/canvas",
+          "contrast": 17.004,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "text/surface",
+          "contrast": 14.679,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "text/surfaceAlt",
+          "contrast": 12.066,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/canvas",
+          "contrast": 9.769,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/surface",
+          "contrast": 8.433,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted/surfaceAlt",
+          "contrast": 6.932,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "sidebarText/sidebar",
+          "contrast": 16.522,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "onAccent/accent",
+          "contrast": 7.998,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "success/surface",
+          "contrast": 10.308,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "warning/surface",
+          "contrast": 10.567,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "danger/surface",
+          "contrast": 8.377,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "info/surface",
+          "contrast": 9.154,
+          "minimum": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "chart-1/surface",
+          "contrast": 6.904,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-2/surface",
+          "contrast": 9.182,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-3/surface",
+          "contrast": 8.33,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-4/surface",
+          "contrast": 11.036,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-5/surface",
+          "contrast": 8.263,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-6/surface",
+          "contrast": 8.886,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-7/surface",
+          "contrast": 10.756,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "chart-8/surface",
+          "contrast": 8.646,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "actual/surface",
+          "contrast": 9.182,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "target/surface",
+          "contrast": 8.233,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "forecast/surface",
+          "contrast": 8.33,
+          "minimum": 3,
+          "pass": true
+        },
+        {
+          "pair": "focus/surface",
+          "contrast": 6.904,
+          "minimum": 3,
+          "pass": true
+        }
+      ]
+    }
+  ]
+}

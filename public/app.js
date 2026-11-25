@@ -3,6 +3,7 @@ import {$,esc,number,money,percent,title,dateLabel,option,action,empty,cap,card,
 import {navigation,basicView,filterBar,campaignDateScope,updateCampaignDates} from './views.js'
 import {featureView,featureAction,featureForm,widgetView,chatMarkup,rememberScenarioInput} from './features.js'
 import {workspaceView,workspaceAction,workspaceForm,loginForm,enableLayoutDrag} from './workspace.js'
+import {adoptAppearance,cancelAppearance,enableAppearance,fillThemePicker,themeTrigger} from './appearance.js'
 
 const main=$('#main'), modal=$('#modal'), chat=$('#chat')
 const state={page:'home',scope:{},sort:{key:'visitors',dir:-1},prefs:null, data:null, boot:null,preview:null,forecast:null,query:null,messages:[],thread:'default',identityRevision:0}
@@ -32,6 +33,8 @@ function shell(){
     $('#profile-select').outerHTML=cap(title(boot.actor),'gray')
     $('#sidebar .sidebar-foot small').textContent='Member workspace'
   }
+  $('#topbar .top-actions [data-action="chat"]').insertAdjacentHTML('beforebegin',themeTrigger(state))
+  fillThemePicker(state)
   const menu=$('#topbar .menu-toggle')
   menu.setAttribute('aria-label','Toggle workspace navigation')
   menu.setAttribute('aria-expanded',String(document.body.classList.contains('nav-open')))
@@ -53,6 +56,7 @@ function render(){
 async function bootstrap(headers){
   state.boot=await api('bootstrap',{headers})
   state.prefs=await api('preferences').catch(error=>error.status===404?null:Promise.reject(error))
+  adoptAppearance(state)
   shell()
 }
 async function refresh(quiet=false){
@@ -86,6 +90,7 @@ async function selectDataset(id){
 }
 function routeTo(page){
   if(!navigation.some(([key])=>key===page))return
+  if(state.page!==page){cancelAppearance(state);$('#theme-picker').hidePopover()}
   state.page=page
   document.body.classList.remove('nav-open')
   if(location.hash.slice(1)!==page)history.replaceState({},'','#'+page)
@@ -161,6 +166,7 @@ async function start(){
 }
 enableChartInspection()
 enableLayoutDrag(state,helpers)
+enableAppearance(state,helpers)
 document.addEventListener('input',event=>rememberScenarioInput(event.target,state))
 document.addEventListener('toggle',event=>{if(event.target.matches?.('[data-solver-details]'))state.solverExpanded=event.target.open},true)
 start()

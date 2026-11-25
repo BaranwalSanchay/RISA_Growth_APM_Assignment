@@ -9,6 +9,7 @@ COPY --chown=node:node server/ server/
 COPY --chown=node:node public/ public/
 COPY --chown=node:node scripts/ scripts/
 COPY --chown=node:node migrations/ migrations/
+COPY --chown=node:node design/themes/theme-tokens.json design/themes/
 COPY --chown=node:node data/source-manifest.json data/strategy-defaults.json data/profile-defaults.json data/
 ENV BIND_HOST=0.0.0.0 PORT=3000 PYTHON_EXECUTABLE=python3 SQLITE_PATH=/var/lib/campusfest/campusfest.sqlite
 RUN mkdir -p /var/lib/campusfest /app/data/raw && chown node:node /var/lib/campusfest /app/data/raw

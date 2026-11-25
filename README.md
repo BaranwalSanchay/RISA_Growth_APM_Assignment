@@ -28,6 +28,10 @@ To use Gemini, set `AI_PROVIDER=gemini` and `GEMINI_API_KEY` in `.env.local`, th
 6. With Gemini or OpenAI configured, start in Analyze mode, compare Paid Social with College Partnerships, then ask for the result with a different date range or transfer amount. Ask for guardian consent in the original source. In the editable plan, use Execute to draft a transfer and task. Inspect the exact proposal and confirm it in the UI. Switch datasets to see earlier chat evidence marked as such.
 7. Drag widgets by their handles or use the Move buttons in **Profile & Settings**. The Add widget menu lists widgets available to add. Save the layout to apply the order and sizes. Each profile has its own preferences and conversations.
 
+### Appearance
+
+Use the palette button in the top bar to apply a theme. In **Profile & Settings → Appearance**, choose a preview, then select **Apply theme** or **Cancel preview**. **System** follows your device and uses Campus Classic in light mode and Graphite Pro in dark mode. **Reset appearance** restores Campus Classic. Use **Save layout** for density changes. Theme choices are stored per profile and workspace.
+
 ## Research and analytical definitions
 
 Delhi is the planning market. The University of Delhi college directory supports a campus-partnership prospect list. Metro coverage makes station access a practical venue-screening criterion. Audience reach, acquisition volume, consent and venue capacity are planning inputs that require validation with partner and venue records. [University of Delhi colleges](https://beta.du.ac.in/all-clg/) · [Delhi Metro network map](https://new.delhimetrorail.com/en/network_map)
@@ -50,6 +54,7 @@ The server and shared analytics are TypeScript running on Node. The browser uses
 npm.cmd run build
 npm.cmd test
 npm.cmd run test:browser
+npm.cmd run test:themes
 ```
 
 On Windows the browser suite uses installed Chrome or Edge. On other systems install Playwright Chromium with `npx playwright install chromium`, or set `CHROMIUM_PATH`. The browser suite starts an isolated local server unless `TEST_ORIGIN` is set. It writes real screenshots to `test-results/`.

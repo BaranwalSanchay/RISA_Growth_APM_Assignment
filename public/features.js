@@ -75,7 +75,7 @@ function financePanel(state){
   if(!editable(state))return ''
   if(!state.plan)return planContext(state)
   const plan=state.plan
-  const alloc=bars(campaigns(state).map(row=>({name:row.title,value:row.budget})),money)
+  const alloc=bars(campaigns(state).map(row=>({id:row.id,name:row.title,value:row.budget})),money,'','',state.data.campaignOptions)
   return card('Campaign allocations','Budget reserved per campaign',alloc,6,buttons(permitted(state,'growth_lead','finance_manager','campaign_manager'),action('transfer','Preview transfer')))+
     card('Pending approvals','Review the exact changes before confirming',plan.proposals.length?'<div class="stack">'+plan.proposals.slice(-8).reverse().map(row=>proposalCard(row,state)).join('')+'</div>':empty('No drafts for this profile.'),6)+
     card('Posted budget ledger','Entries are posted spend. Negative amounts are credits.',simpleTable(['Date','Campaign','Net amount','Explanation'],plan.ledger.map(row=>[esc(dateLabel(row.date)),esc(campaigns(state).find(item=>item.id===row.campaign)?.title??row.campaign),esc(money(row.amount)),esc(row.note)]),'Posted budget ledger'),12,buttons(permitted(state,'growth_lead','finance_manager'),action('edit','Post entry','ledger')))+
@@ -91,7 +91,7 @@ export function featureView(page,state,h){
   if(page==='tasks')return executionPanel(state)
   if(page==='budget'){
     const data=state.data
-    const spend=data.kind==='upload'?card('Spend trend','Confirmed reporting periods',lineChart(data.series,[['spend','Net spend','#4562ef',null,value=>money(value,data.currency)]])):card('Net spend bridge','Cumulative posted spend with debits and credits.',waterfall(data.series,data.currency))
+    const spend=data.kind==='upload'?card('Spend trend','Confirmed reporting periods',lineChart(data.series,[['spend','Net spend','actual',value=>money(value,data.currency)]])):card('Net spend bridge','Cumulative posted spend with debits and credits.',waterfall(data.series,data.currency))
     return budgetCard(data,4)+forecastPanel(state)+spend+financePanel(state)
   }
   if(page==='experiments')return experimentPanel(state)
@@ -200,7 +200,7 @@ function forecastPanel(state){
   const forecastFormMarkup=form('forecast','<input type="hidden" name="method" value="'+esc(method)+'">'+grid(inputs+contextFields),'Calculate projection')
   const controls='<div class="row" style="margin-bottom:12px"><label class="row">Method <select data-action-change="method">'+Object.entries(methodLabels).map(([key,label])=>option(key,label,method)).join('')+'</select></label><label class="row">Scenario <select data-action-change="preset">'+opts(Object.keys(scenarios),preset)+'</select></label></div>'
   const preview=result?card('Projection results',methodLabels[result.method],'<div class="stack">'+simpleTable(['Raw visitors','Feasible capacity','Overflow','Goal gap','Budget feasibility'],[[esc(number(result.raw)),esc(number(result.constrained)),esc(number(result.overflow)),esc(number(result.shortfall)),result.canRun===null?'No spend assumption':result.canRun?'Within cap':'Exceeds cap']],'Forecast projection')+
-    (result.sensitivity.length?bars(result.sensitivity.map(row=>({name:percent(row.rate)+' registered show-up',value:row.visitors}))):'')+
+    (result.sensitivity.length?lineChart(result.sensitivity.map(row=>({day:row.rate,visitors:row.visitors})),[['visitors','Projected visitors','forecast']],{xLabel:'Assumed show-up rate',formatX:percent}):'')+
     result.assumptions.map(row=>'<p class="notice">'+esc(row)+'</p>').join('')+
     (editable(state)&&permitted(state,'growth_lead','data_analyst','operations_lead')?form('save-scenario',field('name','Scenario name',scenarioValue(state,'save-scenario','name',title(preset)+' projection'),'text','required maxlength="160"'),'Save scenario'):'')+'</div>',12).replace('<section ','<section data-forecast-result '):''
   const saved=state.plan?.scenarios??[]
@@ -338,7 +338,11 @@ export function chatMarkup(state){
   const d=state.data, available=state.boot.ai
   const mode=state.chatMode??state.prefs?.mode??'auto', method=state.chatMethod??state.prefs?.method??'funnel'
   const messages=state.messages.map(row=>'<article class="card message '+esc(row.role)+'"><div class="message-meta row"><strong>'+(row.role==='user'?'You':'Growth Copilot')+'</strong>'+(row.role==='assistant'?cap(title(row.mode))+(row.method?cap(methodLabels[row.method],'gray'):'')+(d&&staleMessage(row,state)?cap('Earlier context','warn'):cap('Current scope','teal')):'')+'</div><p>'+esc(row.text)+'</p>'+
-    (row.evidence??[]).map(messageEvidence).join('')+(row.charts??[]).map(chart=>'<div class="stack"><h3>'+esc(chart.label)+' · '+esc(title(chart.y))+'</h3>'+bars(chart.rows)+'</div>').join('')+
+    (row.evidence??[]).map(messageEvidence).join('')+(row.charts??[]).map(chart=>{
+      const catalog=row.datasetId===state.data?.datasetId?state.data.campaignOptions:[]
+      const rows=chart.rows.map(mark=>({...mark,id:catalog.find(item=>item.name===mark.name)?.id??mark.name}))
+      return '<div class="stack"><h3>'+esc(chart.label)+' · '+esc(title(chart.y))+'</h3>'+bars(rows,number,'','',catalog)+'</div>'
+    }).join('')+
     (row.proposal?proposalCard(row.proposal,state):'')+(row.role==='assistant'?action('pin-message','Pin insight',row.id,'quiet'):'')+'</article>').join('')
   const suggestions=d?.kind==='historical'?['Compare Paid Social and College Partnerships','Where is the largest funnel loss?','What was guardian consent in the source?']:d?.kind==='plan'?['Summarize current allocations','What evidence do the experiments need?']:['What can this dataset support?','Which aggregate fields are available?']
   return '<div class="card-header"><div><h2 id="chat-title">Growth Copilot</h2><p>'+esc(d?.name??'Workspace')+' · '+esc(dateLabel(d?.scope.asOf))+'</p></div>'+action('close','Close','','quiet')+'</div>'+

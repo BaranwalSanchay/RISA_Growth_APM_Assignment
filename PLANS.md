@@ -14,5 +14,6 @@
 | 09 Quality | Ran TypeScript, syntax/build, automated numerical and integration checks, browser workflows, and one desktop WCAG-tagged axe scan. See the test report for verified cases and exclusions. |
 | 10 Deploy and submit | Prepared the migration, container, PostgreSQL composition, local demo and hosting runbook. Docker daemon, hosted credentials and real provider credentials were unavailable. Local evaluator use was verified. |
 | 11 Final audit | Reconciled key RISA requirements, verified source preservation and traced insight through an exact draft and confirmed update with mocked provider transport. Real-provider and hosted verification remain release gates. |
+| 12 Dashboard themes | Integrated six presets and System, private preferences, live previews, semantic controls and shared chart palettes. The evaluation suite records TH01–TH18 and browser screenshots. |
 
 [Evaluation results](docs/EVAL_RESULTS.md) · [Deployment guide](docs/DEPLOYMENT.md)

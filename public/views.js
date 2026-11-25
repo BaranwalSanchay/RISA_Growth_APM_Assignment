@@ -1,5 +1,5 @@
 
-import {esc,number,money,percent,title,dateLabel,option,action,empty,cap,card,simpleTable,bars,lineChart,scatter,icon,campaignColor} from './ui.js'
+import {esc,number,money,percent,title,dateLabel,option,action,empty,cap,card,simpleTable,bars,lineChart,scatter,icon} from './ui.js'
 export const navigation=[['home','Overview'],['funnel','Funnel & Audience'],['campaigns','Campaigns'],['experiments','Experiments & Decisions'],['budget','Budget & Forecast'],['tasks','Execution'],['data','Data Workspace'],['settings','Profile & Settings']]
 const metricTiles=(data,keys)=>{
   const labels={
@@ -15,8 +15,8 @@ const metricTiles=(data,keys)=>{
   }).join('')+'</div>'
 }
 export function chartTrend(data,span=7) {
-  const series=[['registrations',data.kind==='historical'?'Registered people':'Reported registrations','#4562ef'],['visitors',data.kind==='historical'?'Verified visitors':'Reported visitors','#0d9488']]
-  if(data.kind==='historical')series.push(['goal','Visitor goal','#9261d9','3 5'])
+  const series=[['registrations',data.kind==='historical'?'Registered people':'Reported registrations','actual'],['visitors',data.kind==='historical'?'Verified visitors':'Reported visitors','actual']]
+  if(data.kind==='historical')series.push(['goal','Visitor goal','target'])
   return card('Attendance & registration trend',data.kind==='historical'?'Cumulative through each IST cutoff':data.kind==='plan'?'Cumulative simulated observations':'Mapped reporting periods',lineChart(data.series,series),span)
 }
 export function funnel(data,span=5){
@@ -29,12 +29,12 @@ export function budgetCard(data,span=4) {
   if(capValue==null||spend==null)return card('Budget utilization','Net posted spend against cap',empty('A compatible spend and budget definition is required.'),span)
   const share=capValue?spend/capValue:null
   return card('Budget utilization','Net posted spend against approved cap',
-    '<div class="donut" style="--share:'+Math.max(0,Math.min(100,(share??0)*100))+'%"><div><strong>'+esc(percent(share))+'</strong><small>of cap used</small></div></div>'+
+    '<div class="donut" role="img" aria-label="'+esc('Budget utilization, '+percent(share)+' of cap used')+'" style="--share:'+Math.max(0,Math.min(100,(share??0)*100))+'%"><div><strong>'+esc(percent(share))+'</strong><small>of cap used</small></div></div>'+
     '<div class="split"><small>'+esc(money(spend,data.currency))+' posted</small><strong>'+esc(money(remaining,data.currency))+' remaining</strong></div>',span)
 }
 export function efficiency(data,span=4) {
   const rows=data.byCampaign.filter(row=>row.cpa!=null&&row.cpa>=0).sort((a,b)=>a.cpa-b.cpa).slice(0,7)
-  return card('Campaign efficiency','Average posted cost per attributed visitor',bars(rows.map(row=>({...row,value:row.cpa,color:campaignColor(row.id,data.campaignOptions)})),value=>money(value,data.currency),'campaign',data.scope.campaign),span)
+  return card('Campaign efficiency','Average posted cost per attributed visitor',bars(rows.map(row=>({...row,value:row.cpa})),value=>money(value,data.currency),'campaign',data.scope.campaign,data.campaignOptions),span)
 }
 export function campaignTable(data,app,span=12) {
   const columns=[['name','Campaign'],['reach','Reported reach'],['registrations','Registrations'],['visitors','Visitors'],['spend','Net spend'],['cpa','Cost / visitor'],['cpr','Cost / registration'],['showRate','Show-up']]
@@ -73,7 +73,7 @@ const widget=(key,d,app)=>{
   if(key==='efficiency')return efficiency(d)
   if(key==='campaigns')return campaignTable(d,app)
   if(key==='risks')return risks(d)
-  if(key==='spend')return card('Posted spend','Scoped net marketing amount',lineChart(d.series,[['spend','Net spend','#4562ef',null,value=>money(value,d.currency)]]),7)
+  if(key==='spend')return card('Posted spend','Scoped net marketing amount',lineChart(d.series,[['spend','Net spend','actual',value=>money(value,d.currency)]]),7)
   if(key==='data_quality')return card('Data coverage','Availability and evidence',d.notices.map(notice=>'<p class="notice">'+esc(notice)+'</p>').join(''),5)
   if(key==='confirmed'||key==='capacity')return card(title(key),'Current metric',d.values[key==='confirmed'?'confirmed_people':'capacity']==null?empty('Unavailable in the selected dataset.'):'<strong>'+esc(number(d.values[key==='confirmed'?'confirmed_people':'capacity']))+'</strong>',4)
   if(key==='forecast'||key==='tasks'||key==='experiments')return app.widget?.(key)??''
@@ -91,9 +91,8 @@ export function overview(d,app){
 export function basicView(page,d,app) {
   if(page==='home')return overview(d,app)
   if(page==='campaigns'){
-    const points=d.byCampaign.map(row=>({...row,color:campaignColor(row.id,d.campaignOptions)}))
     const selected=d.campaignOptions.find(row=>row.id===d.scope.campaign)
-    return efficiency(d,5)+card('Spend vs. attendance',selected?selected.name+' · selected reporting period':'Attributed visitors by campaign',scatter(points,d.currency,d.comparisonChannels),7)+campaignTable(d,app)
+    return efficiency(d,5)+card('Spend vs. attendance',selected?selected.name+' · selected reporting period':'Attributed visitors by campaign',scatter(d.byCampaign,d.currency,d.comparisonChannels,d.campaignOptions),7)+campaignTable(d,app)
   }
   if(page==='funnel'){
     const anonymous=['reported_reach','impressions','clicks','sessions','form_starts'].map(key=>[esc(title(key)),esc(number(d.values[key]))])

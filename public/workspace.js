@@ -1,6 +1,7 @@
 
 import {esc,$,number,money,title,dateLabel,option,action,empty,cap,card,field,form,grid,select,simpleTable,dataAlt,icon} from './ui.js'
 import {methodLabels,widgetFamily} from './views.js'
+import {adoptAppearance,appearanceSection} from './appearance.js'
 const roles=['growth_lead','campaign_manager','data_analyst','finance_manager','operations_lead']
 const modes=['auto','analyze','diagnose','forecast','what_if','optimize','experiment','execute']
 const rolesMapping=['date','group','registrations','visitors','spend','reach','impressions','clicks']
@@ -30,14 +31,14 @@ function preferencesView(state){
     '<div class="actions">'+(index?action('widget-up','Move up',row.key):'')+(index<draft.widgets.length-1?action('widget-down','Move down',row.key):'')+action('widget-remove','Remove',row.key,'quiet danger')+'</div>'
   ])
   const capText=(actor)=>({growth_lead:'Manage campaigns, tasks and goals. Approve budget changes.',campaign_manager:'Edit assigned campaigns and tasks. Preview transfers for review.',data_analyst:'Import and map datasets. Explore analytics and save scenarios.',finance_manager:'Post ledger entries and approve allocation transfers.',operations_lead:'Manage execution tasks and capacity planning.'})[actor]
-  return card('Workspace identity',isDemo(state)?'Isolated evaluator demo':'Member account',
+  return appearanceSection(state,draft.density)+card('Workspace identity',isDemo(state)?'Isolated evaluator demo':'Member account',
     '<div class="stack"><p><strong>'+esc(title(state.boot.actor))+'</strong></p><p>'+esc(capText(state.boot.actor))+'</p><div class="actions">'+
     (state.boot.accountLogin?action('account-login','Sign in as member'):'')+action('sign-out','Sign out')+(isDemo(state)?action('reset-demo','Reset demo','','danger'):'')+'</div></div>',4)+
     card('Dashboard layout','Drag widgets to reorder them, or use the Move buttons. Save to apply the layout.',
       '<div class="stack">'+simpleTable(['Widget','Width','Order and visibility'],items,'Dashboard layout editor')+
       '<div class="row"><label class="row">Add widget <select data-action-change="widget-add"'+(available.length?'':' disabled')+'>'+option('',available.length?'Choose a widget':'All widgets are on the dashboard','')+available.map(key=>option(key,displayWidget(key))).join('')+'</select></label></div>'+
-      form('save-prefs',grid(select('density','Density',options(['comfortable','compact'],draft.density))+select('mode','Default AI mode',options(modes,draft.mode))+
-        select('method','Default estimate method',Object.entries(methodLabels).map(([key,label])=>option(key,label,draft.method)).join(''))),'Save layout')+
+      '<form id="dashboard-layout-preferences" data-form="save-prefs" class="stack">'+grid(select('mode','Default AI mode',options(modes,draft.mode))+
+        select('method','Default estimate method',Object.entries(methodLabels).map(([key,label])=>option(key,label,draft.method)).join('')))+'<div><button class="primary">Save layout</button></div></form>'+
       '<div class="actions">'+action('cancel-layout','Discard layout edits')+action('reset-layout','Restore role defaults')+'</div></div>',8)+
     card('Saved views','Store the active dataset, filters and dashboard layout for this profile.',
       '<div class="stack">'+form('save-view',field('name','View name','','text','required maxlength="75"'),'Save current view')+
@@ -145,6 +146,7 @@ async function reloadIdentity(state,h){
   state.identityRevision++
   Object.assign(state,{data:null,plan:null,boot:null,prefs:null,draftPrefs:null,scope:{},messages:[],thread:'default',threads:[],alerts:null,pins:null,profile:null,preview:null,chatMode:null,chatMethod:null,viewPrefs:null,experiments:null,scenarioDrafts:null,forecast:null,forecastInputs:null,optimizeResult:null})
   if(h.chat.open)h.chat.close()
+  adoptAppearance(state)
   await h.bootstrap()
   await h.refresh()
 }
@@ -227,6 +229,7 @@ export async function workspaceAction(name,value,button,state,h){
     await h.api('logout',{data:{}})
     state.identityRevision++
     Object.assign(state,{data:null,boot:null,prefs:null,messages:[],threads:[],plan:null,pins:null,alerts:null,profile:null,preview:null,scope:{},scenarioDrafts:null,forecast:null,forecastInputs:null,optimizeResult:null})
+    adoptAppearance(state)
     $('#topbar').innerHTML='';$('#sidebar').innerHTML=''
     $('#main').innerHTML='<section class="card stack"><h1>Signed out</h1>'+loginForm()+action('retry','Open evaluator demo')+'</section>'
     return true

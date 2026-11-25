@@ -9,14 +9,29 @@ Verified locally on Windows with Node 24.11.1, Python 3.12 in `.venv`, SQLite, P
 | --- | --- |
 | `npm.cmd run seed` | Original workbook and assignment SHA-256 matched. All 11 workbook sheets parsed. Identified 26 exact repeated stable IDs and zero original rows in quarantine. |
 | `npm.cmd run build` | Strict TypeScript, Node syntax checks for server and browser source, and original file checks passed. The app runs TypeScript directly on Node. |
-| `npm.cmd test` | All 29 automated tests passed after adding Gemini, including provider selection, signed function-call replay, evidence repair and pending proposal confirmation. See the case coverage below. |
+| `npm.cmd test` | All 30 automated tests passed, including provider transport, approval mechanics, canonical theme CSS and token contrast. |
 | `npm.cmd run test:browser` | Passed at 1440×900, 1024×768, 820×900, 390×844 and 320×740. The suite covers chart inspection, drag and keyboard layout ordering, widget add/remove, stable campaign colors, scatter filtering, uploaded campaign date bounds, calculator inputs and resets, forecasts, task reload, and isolated approvals. |
 | Desktop axe scan in the browser suite | Zero reported violations on Overview under WCAG 2A, 2AA, 2.1A and 2.1AA tags. Other routes and assistive technologies require additional manual verification. |
+| `npm.cmd run test:themes` | TH01–TH18 passed with the supplemental fixture present. Chromium captured and checked all six presets at 1,440 × 900, 1,024 × 768 and 390 × 844. |
 | `npm.cmd run eval:provider` | Explicit skip. This environment has no configured Gemini or OpenAI credentials. Mocked transport tests exercise the two adapters, evidence and approval mechanics separately. |
 | Docker Compose configuration validation | `docker compose --env-file .env.example config --quiet` succeeded with a local test password in the process environment. Docker reported inability to read the user's global Docker configuration. |
 | PostgreSQL container and hosted fresh-browser demo | Skipped. Docker Desktop's daemon was unavailable, and no managed database or deployment credentials were present. |
 
 Browser screenshots were generated locally under `test-results/`. The dashboard captures are named `dashboard-<width>.png`. Tooltip captures are `chart-tooltip-1440.png` and `chart-tooltip-390.png`. The suite also captures `settings-390.png` and `forecast-1440.png`.
+
+## Dashboard appearance
+
+| Cases | Observed result |
+| --- | --- |
+| TH01–TH03 | A fresh demo used Campus Classic. All six quick selections preserved the analytics snapshot and widget inventory. Settings preview changed the live dashboard and Cancel restored the saved theme. |
+| TH04–TH06 | The saved theme appeared in served HTML and survived reload and sign-out/sign-in. Two configured accounts saw the same workspace metrics and kept different themes. A separate workspace account retained its own theme. The existing account model assigns one workspace per member, so the test changed workspaces through authorized sign-ins. |
+| TH07–TH10 | System followed emulated light and dark preference changes. A named preset remained selected across OS changes. Reset preserved preferences other than theme and the preference revision, as well as the analytics snapshot and plan. A stale save restored the authoritative theme and successfully retried. The API rejected CSS-like input and the normalization check covered obsolete IDs. |
+| TH11–TH13 | Selecting a campaign retained its palette slot in the bar and scatter charts. Actuals, targets and forecasts used solid, dotted and dashed lines with visible legends. The budget ring used text labels and the ninth category used a distinct mark. A mocked Copilot response rendered a chart, data table and a real server-created pending proposal in dark and light modes. The proposal and plan were unchanged by switching themes. |
+| TH14–TH16 | Verified dark controls, tooltip, evidence dialog, loading, error, retry, disabled and focus states. Keyboard tests covered opening, radio navigation, Escape and focus return. Reviewed all 18 dashboard screenshots and inspected dark detail states. The review corrected browser-default dialog and task card backgrounds. |
+| TH17 | The 144 reference contrast pairs cleared their thresholds. The browser measured chart strokes and focus indicators at or above 3:1. WCAG-tagged axe scans reported zero violations on all six desktop dashboards, both dark quick switchers, the dark dialog and execution board, and light and dark Copilot. Print used the light palette. Screen reader behavior was checked through browser roles and accessible names. A physical assistive technology pass remains unverified. |
+| TH18 | Original tests and browser regression passed. The 5,000-row `27_large_campaign_daily.csv` supplemental import retained 97,500 reported registrations, 47,500 reported visitors, and ₹5,313,750 spend, alongside identical evidence and scope, after a theme change. |
+
+The theme suite writes `test-results/themes/contact-sheet.png`, individual `overview-<theme>-<width>.png` captures, and detail screenshots for Appearance, the dark picker, tooltip, dialog, loading, error, forecast and Copilot. The supplemental check runs when `different_datasets/datasets/27_large_campaign_daily.csv` is present and reports a skip if the fixture is absent.
 
 ## Original reconciliation
 

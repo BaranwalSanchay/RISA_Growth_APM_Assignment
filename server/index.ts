@@ -1,4 +1,5 @@
-import {accountLogin,loginEnabled,hasMembership} from './preferences.ts'
+import {accountLogin,loginEnabled,hasMembership,userTheme} from './preferences.ts'
+import {defaultTheme,themeBootstrap,themeCss} from './themes.ts'
 import {aiAvailable} from './ai.ts'
 
 import http, {type IncomingMessage,type ServerResponse} from 'node:http'
@@ -47,7 +48,8 @@ export async function json(req:IncomingMessage) {
 }
 const templates=readJson('data/profile-defaults.json')
 const strategy=readJson('data/strategy-defaults.json')
-const files:Record<string,string>={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/ui.js':'ui.js','/views.js':'views.js','/features.js':'features.js','/workspace.js':'workspace.js'}
+const files:Record<string,string>={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/ui.js':'ui.js','/views.js':'views.js','/features.js':'features.js','/workspace.js':'workspace.js','/appearance.js':'appearance.js','/chart-theme.js':'chart-theme.js'}
+const generated:Record<string,[string,string]>={'/theme-tokens.css':['text/css',themeCss()],'/theme-bootstrap.js':['text/javascript',themeBootstrap()]}
 const types:Record<string,string>={html:'text/html',js:'text/javascript',css:'text/css'}
 const keyConfigured=aiAvailable
 const queryScope=(params:URLSearchParams)=>Object.fromEntries(['asOf','from','campaign'].flatMap(key=>params.get(key)?[[key,params.get(key)]]:[]))
@@ -91,10 +93,23 @@ const server=http.createServer(async(req,res)=>{
   for(const [key,value] of Object.entries(usefulHeaders))res.setHeader(key,value)
   try {
     const url=new URL(req.url||'/','http://localhost'),method=req.method||'GET'
+    const cookie=req.headers.cookie?.match(/(?:^|;\s*)risa_session=([A-Za-z0-9_-]+)/)?.[1]??''
     if(method==='GET'&&url.pathname==='/health')return reply(res,200,{status:'ready'})
     if(!url.pathname.startsWith('/api/')) {
+      if(method==='GET'&&Object.hasOwn(generated,url.pathname)){
+        const [type,content]=generated[url.pathname]
+        res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'})
+        return res.end(content)
+      }
       const file=Object.hasOwn(files,url.pathname)?files[url.pathname]:undefined
       if(method!=='GET'||!file||!existsSync('public/'+file)) fail('Page not found',404)
+      if(file==='index.html'){
+        const session=await identity(cookie)
+        const preference=session&&hasMembership(session)?await userTheme(session):defaultTheme
+        const preset=preference==='system'?defaultTheme:preference
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'})
+        return res.end(readFileSync('public/index.html','utf8').replace('data-theme="classic" data-theme-preference="classic"','data-theme="'+preset+'" data-theme-preference="'+preference+'"'))
+      }
       res.writeHead(200,{'Content-Type':types[file.split('.').pop()!]+'; charset=utf-8','Cache-Control':'no-cache'})
       return res.end(readFileSync('public/'+file))
     }
@@ -105,7 +120,6 @@ const server=http.createServer(async(req,res)=>{
       const expected=process.env.APP_ORIGIN
       if(req.headers['sec-fetch-site']==='cross-site'||(origin&&(expected?origin!==expected:new URL(origin).host!==req.headers.host))) fail('Cross-origin write denied',403)
     }
-    const cookie=req.headers.cookie?.match(/(?:^|;\s*)risa_session=([A-Za-z0-9_-]+)/)?.[1]??''
     const token=(value:string)=>res.setHeader('Set-Cookie','risa_session='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+(value?604800:0)+(process.env.COOKIE_SECURE==='1'?'; Secure':''))
     let session=await identity(cookie)
     if(session&&!hasMembership(session)){

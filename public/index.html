@@ -1,12 +1,12 @@
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="classic" data-theme-preference="classic">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#142d4e">
   <title>CampusFest Growth Center</title>
+  <script src="/theme-bootstrap.js"></script>
+  <link rel="stylesheet" href="/theme-tokens.css">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -19,6 +19,7 @@
   </div>
   <dialog id="chat" class="drawer" aria-labelledby="chat-title"></dialog>
   <dialog id="modal" aria-label="Workspace form"></dialog>
+  <section id="theme-picker" popover="auto" aria-label="Quick theme switcher"></section>
   <output id="toast" role="status" aria-live="polite"></output>
 </body>
 </html>

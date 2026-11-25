@@ -1,5 +1,15 @@
 # File index
 
+## Dashboard theme add-on
+
+- `.agents/skills/dashboard-theming/SKILL.md`
+- `prompts/12-dashboard-themes.md`
+- `specs/12-dashboard-themes.md`
+- `design/themes/theme-tokens.json`, `design/themes/theme-tokens.css`, `design/themes/preview.html`
+- `server/themes.ts`, `public/appearance.js`, `public/chart-theme.js`
+- `evals/theme-evals.md`, `evals/theme-token-contrast.json`
+- `tests/theme-tokens.test.ts`, `tests/themes.mjs`
+
 - `.agents/skills/adaptive-data-ingestion/SKILL.md`
 - `.agents/skills/ai-copilot/SKILL.md`
 - `.agents/skills/bottleneck-diagnosis/SKILL.md`
