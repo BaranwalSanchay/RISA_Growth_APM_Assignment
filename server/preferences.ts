@@ -6,11 +6,12 @@ import {modes} from './ai.ts'
 import {methods} from './decisions.ts'
 import {text} from './execution.ts'
 import {defaultTheme,normalizeTheme,validTheme} from './themes.ts'
+import {dashboardFormats,dashboardWidgets} from './dashboard.ts'
 
 const profileDefaults=readJson('data/profile-defaults.json')
 const growthLayout=['kpis','trend','funnel','budget','efficiency','risks','campaigns','forecast','critical_tasks']
-export const widgetKeys=[...new Set<string>([...growthLayout,...Object.values(profileDefaults.roles).flat() as string[]])]
-const defaultPrefs=(session:Identity)=>({revision:0,widgets:session.actor==='growth_lead'?growthLayout:profileDefaults.roles[session.actor] as string[],density:'comfortable',mode:'auto',method:'funnel',views:[],themeId:defaultTheme})
+export const widgetKeys=[...new Set<string>([...growthLayout,...Object.values(profileDefaults.roles).flat() as string[],...dashboardWidgets])]
+const defaultPrefs=(session:Identity)=>({revision:0,widgets:session.actor==='growth_lead'?growthLayout:profileDefaults.roles[session.actor] as string[],density:'comfortable',mode:'auto',method:'funnel',views:[],comparisons:[],chartViews:{},themeId:defaultTheme})
 const own=(state:Awaited<ReturnType<typeof workspace>>,session:Identity)=>{
   const saved=state.preferences[ownerKey(session)]
   return {...defaultPrefs(session),...saved,themeId:normalizeTheme(saved?.themeId)}
@@ -25,6 +26,7 @@ function filters(input:Input={}){
   }
   if(result.from&&result.asOf&&result.from>result.asOf)fail('Saved view date range is reversed')
   if(input.campaign)result.campaign=text(input.campaign,'Campaign filter',160)
+  if(input.track)result.track=text(input.track,'Event track filter',120)
   return result
 }
 export function savePreferences(session:Identity,input:Input){
@@ -35,8 +37,28 @@ export function savePreferences(session:Identity,input:Input){
     if(input.revision!==before.revision)fail('Preferences changed. Reload the profile and retry.',409)
     let after:Input={...before}
     if(validTheme(themeId))after.themeId=themeId
-    else if(input.reset)after={...defaultPrefs(session),views:before.views,themeId:before.themeId}
-    else if(input.viewAction==='save'){
+    else if(input.reset)after={...defaultPrefs(session),views:before.views,themeId:before.themeId,comparisons:before.comparisons??[]}
+    else if(input.comparisonAction==='save'){
+      const {left,right}=input
+      if([left,right].some(id=>!['historical','plan'].includes(id)&&!state.datasets.some(row=>row.id===id&&!row.archived)))fail('Choose available dataset versions in your workspace')
+      if(left===right)fail('Choose two different dataset versions')
+      const name=text(input.name,'Comparison name',75)
+      const records=(before.comparisons??[]) as Input[]
+      const existing=records.find(row=>row.name===name)
+      const record={name,id:existing?.id??randomUUID(),left,right,scope:filters(input.scope)}
+      after.comparisons=[record,...records.filter(row=>row.id!==record.id)].slice(0,24)
+    }else if(input.comparisonAction==='remove'){
+      after.comparisons=((before.comparisons??[]) as Input[]).filter(row=>row.id!==input.id)
+    }else if(input.chartView){
+      const {dataset,key,format,hidden,sort}=input.chartView
+      if(!['historical','plan'].includes(dataset)&&!state.datasets.some(row=>row.id===dataset&&!row.archived))fail('Choose an available dataset version')
+      if(!dashboardWidgets.includes('chart_'+key)||format!==null&&!dashboardFormats.includes(format)||
+        !Array.isArray(hidden)||hidden.length>8||hidden.some(column=>!Number.isInteger(column)||column<0||column>=8)||
+        sort!==null&&(!sort||!Number.isInteger(sort.index)||sort.index< -1||sort.index>=8||![1,-1].includes(sort.direction)))fail('Invalid chart view')
+      const views=before.chartViews as Record<string,Input>
+      const current={...(views[dataset]??{}),[key]:{format,hidden:[...new Set(hidden)],sort:sort&&{index:sort.index,direction:sort.direction}}}
+      after.chartViews=Object.fromEntries([[dataset,current],...Object.entries(views).filter(([id])=>id!==dataset)].slice(0,24))
+    }else if(input.viewAction==='save'){
       const dataset=input.dataset
       if(!['historical','plan'].includes(dataset)&&!state.datasets.some(row=>row.id===dataset))fail('Choose a dataset in your workspace')
       const name=text(input.name,'Saved view name',75)
@@ -57,7 +79,7 @@ export function savePreferences(session:Identity,input:Input){
     return {...after,library:widgetKeys}
   })
 }
-export type Account={id:string,role:Role,workspace:string,salt:string,passwordHash:string}
+export type Account={id:string,role:Role,workspace:string,salt:string,passwordHash:string,displayName?:string}
 function accountConfig():Account[] {
   if(!process.env.WORKSPACE_ACCOUNTS)return []
   const parsed=JSON.parse(process.env.WORKSPACE_ACCOUNTS) as Account[]
@@ -65,8 +87,14 @@ function accountConfig():Account[] {
   return parsed
 }
 export const loginEnabled=()=>accountConfig().length>0
-export const hasMembership=(session:Identity)=>!session.subject||accountConfig().some(account=>
+const memberAccount=(session:Identity)=>accountConfig().find(account=>
   session.subject===account.id&&session.workspace==='account:'+account.workspace&&session.actor===account.role)
+export const hasMembership=(session:Identity)=>!session.subject||Boolean(memberAccount(session))
+export function profileDisplayName(session:Identity){
+  if(!session.subject)return 'Sanchay Baranwal'
+  const name=memberAccount(session)?.displayName
+  return typeof name==='string'?name.trim().slice(0,80)||null:null
+}
 export async function accountLogin(input:Input){
   const id=text(input.id,'Account',64),password=text(input.password,'Password',180)
   const account=accountConfig().find(row=>row.id===id)

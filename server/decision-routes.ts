@@ -3,19 +3,22 @@ import {workspace} from './db.ts'
 import {findDataset} from './datasets.ts'
 import {snapshot} from './analytics.ts'
 import {fail} from './ingestion.ts'
-import {forecast,forecastBaseline,observedTransferProjection,optimize,experiment,saveExperiment,saveScenario} from './decisions.ts'
+import {forecast,forecastBaseline,observedTransferProjection,optimize,experiment,saveExperiment,saveScenario,recordScenarioOutcome} from './decisions.ts'
 export function decisionRoutes({route,json}:Record<string,any>) {
   route('POST','/api/forecast',async({session,req}:any)=>{
-    const {inputs,scope={}}=await json(req),state=await workspace(session)
+    const {inputs,scope={},datasetId}=await json(req),state=await workspace(session)
+    if(datasetId&&datasetId!==state.active)fail('The active dataset changed. Recalculate in the current workspace.',409)
     if(!['historical','plan'].includes(state.active))findDataset(state,state.active)
     const data=await snapshot(session,state,state.active,scope,false)
-    const baseline=forecastBaseline(state,state.active,scope)
-    return {...forecast(inputs,baseline,state),context:{datasetId:state.active,revision:state.revision,scope:data.scope},evidence:data.evidence.filter(row=>row.key==='strict_showup_rate')}
+    const uploaded=data.attendee||data.kind==='upload'
+    const baseline=uploaded?data.values:forecastBaseline(state,state.active,scope)
+    return {...forecast(inputs,baseline,state,uploaded),context:{datasetId:state.active,revision:state.revision,scope:data.scope},evidence:data.evidence.filter(row=>row.key==='strict_showup_rate')}
   })
   route('POST','/api/scenario',async({session,req}:any)=>{
     const input=await json(req)
     return saveScenario(session,input,input.scope??{})
   })
+  route('POST','/api/scenario/outcome',async({session,req}:any)=>recordScenarioOutcome(session,await json(req)))
   route('POST','/api/optimize',async({session,req}:any)=>{
     const input=await json(req),state=await workspace(session)
     if(input.datasetId&&input.datasetId!==state.active)fail('The active dataset changed. Recalculate in the current workspace.',409)

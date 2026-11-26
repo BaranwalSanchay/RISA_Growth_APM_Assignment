@@ -13,5 +13,5 @@ export function categoryStyle(id,catalog=[]){
 export function seriesStyle(kind,key){
   if(kind==='target')return {color:'var(--gc-target)',dash:'2 5'}
   if(kind==='forecast')return {color:'var(--gc-forecast)',dash:'9 5'}
-  return {color:key==='registrations'?'var(--gc-accent)':'var(--gc-actual)',dash:''}
+  return {color:['registrations','registered_people','reported_registrations'].includes(key)?'var(--gc-accent)':'var(--gc-actual)',dash:''}
 }

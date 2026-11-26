@@ -40,3 +40,6 @@ Run all 34 cases V01–V34 from `adaptive-evals.json` in addition to original E0
 ## Theme acceptance
 
 Run `npm.cmd run test:themes` for the application checks in [TH01–TH18](theme-evals.md). The separate [token reference](theme-token-contrast.json) covers declared color pairs. See the [actual execution report](../docs/EVAL_RESULTS.md) for rendered contrast, theme screenshots and regression results.
+## Dashboard metrics expansion
+
+Run the [phase 13 cases](dashboard-expansion.md) against the original replay and all six complete attendee workbooks. See [executed results](../docs/EVAL_RESULTS.md) for provider and environment limits.

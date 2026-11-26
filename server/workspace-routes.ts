@@ -1,7 +1,7 @@
 
 import {randomUUID} from 'node:crypto'
 import {workspace,mutate,permit,audit,ownerKey,type Dataset,type Identity,type Workspace} from './db.ts'
-import {upload,readUpload,commitUpload,findDataset,forkDataset,archiveDataset} from './datasets.ts'
+import {upload,readUpload,commitUpload,findDataset,forkDataset,archiveDataset,deleteDataset,attendeeProfile} from './datasets.ts'
 import {snapshot,uploadTable,scopedUploadTable,source,type Scope} from './analytics.ts'
 import {parseUpload,profileTables,validateMapping,privateField,numeric,fail,sha,type Row,type Scalar,type Table} from './ingestion.ts'
 import {queryTable,type Query} from './query.ts'
@@ -84,9 +84,9 @@ async function editFork(session:Identity,input:Input){
   permit(session,'growth_lead','data_analyst','finance_manager')
   const current=await workspace(session),dataset=findDataset(current,input.id)
   if(current.active!==dataset.id||!dataset.fork)fail('Activate an editable dataset fork',409)
-  if(dataset.hash==='historical'){
+  if(dataset.hash==='historical'||dataset.mapping.grain==='attendee'){
     const campaign=text(input.campaign,'Campaign',30)
-    if(!source.rows.campaigns.some(row=>row.campaign_id===campaign))fail('Unknown historical campaign')
+    if(campaign==='unattributed'||!(await snapshot(session,current,dataset.id)).campaignOptions.some(row=>row.id===campaign))fail('Unknown attendee campaign')
     const amount=whole(input.amount,'Sandbox spend adjustment',-100_000_000,100_000_000)
     return mutate(session,state=>{
       if(input.revision!==state.revision||state.active!==dataset.id)fail('Dataset changed. Reload before editing.',409)
@@ -154,11 +154,20 @@ export function workspaceRoutes({route,json,body,maxUpload}:Input){
     if(input.confirm!==true||typeof input.archived!=='boolean')fail('Confirm the dataset archive or restore action')
     return archiveDataset(session,input.id,input.archived,input.revision)
   })
+  route('POST','/api/dataset/delete',async({session,req}:any)=>{
+    const input=await json(req)
+    if(input.confirm!==true||typeof input.id!=='string'||!Number.isSafeInteger(input.revision))fail('Confirm the exact dataset version before deleting it')
+    return deleteDataset(session,input.id,input.revision)
+  })
   route('POST','/api/fork/edit',async({session,req}:any)=>editFork(session,await json(req)))
   route('GET','/api/profile-data',async({session,url}:any)=>{
     const state=await workspace(session),id=url.searchParams.get('dataset')||state.active
     if(id==='historical'||state.datasets.find(row=>row.id===id)?.hash==='historical')return {name:'Attendee Dataset.xlsx',hash:source.hash,report:source.report,profile:Object.entries(source.tables).map(([name,table])=>({name,rowCount:table.rows.length,fields:table.columns.map(field=>({field}))})),mapping:null}
     const dataset=findDataset(state,id),raw=await readUpload(session,dataset.hash)
+    if(dataset.mapping.grain==='attendee'){
+      const attendee=attendeeProfile(raw.tables)
+      return {name:dataset.name,hash:dataset.hash,profile:profileTables(raw.tables),mapping:dataset.mapping,attendee,report:attendee?.report,fork:dataset.fork}
+    }
     const tables={...raw.tables,[dataset.mapping.table]:await uploadTable(session,dataset)}
     return {name:dataset.name,hash:dataset.hash,profile:profileTables(tables),mapping:dataset.mapping,relationships:dataset.relationships??[],fork:dataset.fork,
       report:{tables:Object.keys(tables).length,retainedRows:Object.values(tables).reduce((sum,table)=>sum+table.rows.length,0)},

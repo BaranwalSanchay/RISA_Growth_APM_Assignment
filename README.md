@@ -1,11 +1,51 @@
-
 # CampusFest Growth Center V2
 
-A growth analytics and execution workspace for RISA Challenge A. Replay CampusFest 2025 in Delhi, compare editable growth scenarios, profile unfamiliar datasets, and turn findings into tracked actions.
+CampusFest Growth Center is an attendee-growth analytics and planning application built for [RISA Growth APM Challenge A](sources/RISA%20Growth%20APM%20Assignment.pdf). It lets a growth team replay a campus event, identify funnel losses, compare budget and attendance scenarios, and turn decisions into tracked campaigns and tasks.
+
+[Run locally](#run-locally) · [Dataset](#dataset) · [Try the application](#try-the-application) · [Evaluation results](docs/EVAL_RESULTS.md) · [Contributor context](CONTEXT.md)
+
+![CampusFest dashboard on 20 April 2025, showing key metrics, the attendance trend, and the attendee funnel](docs/images/dashboard-overview.png)
+
+## What you can do
+
+| Workflow | Capability |
+| --- | --- |
+| Analyze growth | Replay dated targets, registrations, attendance, and spend. Filter by campaign and date, inspect KPI evidence, and explore trends, funnels, cohorts, and campaign cost charts with keyboard and pointer controls. |
+| Explore new datasets | Upload XLSX, CSV, or flat-table JSON in Data Workspace. Review detected attendee workbooks or suggested mappings, then commit to refresh the dashboard. Explore unfamiliar data with bounded queries and compare versions with compatible definitions. Authorized users can archive or permanently delete uploaded versions. |
+| Plan and prioritize | Model attendance and capacity, compare base and stretch scenarios, test budget transfers and allocation constraints, and inspect experiment decisions against sample and guardrail thresholds. |
+| Manage execution | Track campaigns, tasks, goals, posted spend, and decisions in an editable growth plan. Authorized changes persist with an audit trail. |
+| Use Growth Copilot | Ask follow-ups, rename saved conversations, and pin answers for quick access. Choose from eight analytical modes. Configured providers use scoped analytics tools and evidence. Proposed changes require an authorized user to review and confirm them. |
+| Personalize the workspace | Save widget order, density, named views, and appearance per profile and workspace. Choose from six themes or follow the device with System appearance. |
+
+## Dataset
+
+`Attendee Dataset.xlsx` is the original synthetic Challenge A workbook for CampusFest 2025 in Delhi. It covers **15 January to 20 April 2025** and includes a two-day April event. The app retains the original workbook, all **11 worksheets**, and source row references. Import reconciliation removes **26 exact repeated stable IDs** from derived counts. The private workbook is excluded from Git. [Source manifest](data/source-manifest.json) · [Workbook notes](data/raw/README.md)
+
+| Worksheet group | What it supports |
+| --- | --- |
+| Read me, Field guide | Workbook guidance and field definitions. |
+| Event, Targets | Event scope and dated attendance, registration, and budget targets. |
+| Campaigns, Daily Marketing | Campaign dimensions and daily marketing performance, including net posted spend. |
+| People, Interest and Engagement | Stable identities and engagement activity used to understand the acquisition funnel. |
+| Registrations, Registration History, Check-ins | Eligibility and registration states at the selected IST cutoff, verified attendance, and walk-ins. |
+
+### Historical replay on 20 April 2025
+
+| Metric | Result |
+| --- | ---: |
+| Identified external people | 3,625 |
+| Registered people | 2,800 |
+| Confirmed people | 2,500 |
+| Verified visitors | 2,050 |
+| Registered visitors who attended / walk-ins | 1,925 / 125 |
+| Strict registered show-up | 68.75% |
+| Net marketing spend / budget cap | ₹274,000 / ₹300,000 |
+
+Strict show-up uses the registered cohort as its denominator. Gross yield includes walk-ins and was 73.21%. Campaign cost per registration and cost per verified attendee use their respective attribution rules. Imported aggregate attendance is treated as reported attendance, and metrics with insufficient coverage show as unavailable. [Metric definitions](specs/02-data-metrics.md) · [Dated reconciliation](docs/EVAL_RESULTS.md#original-reconciliation)
 
 ## Run locally
 
-Install Node.js 24.11.1 or a compatible 24.x release, Python 3.12, and Git. Keep the supplied workbook at `data/raw/Attendee Dataset.xlsx` and the assignment at `sources/RISA Growth APM Assignment.pdf`. The workbook is private and excluded from Git.
+Install **Node.js 24.11.1 or a compatible 24.x release**, **Python 3.12**, and Git. Place the unchanged workbook at `data/raw/Attendee Dataset.xlsx` and keep the supplied assignment PDF at `sources/RISA Growth APM Assignment.pdf` for source verification.
 
 ```powershell
 python -m venv .venv
@@ -14,41 +54,40 @@ npm.cmd run seed
 npm.cmd start
 ```
 
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000). A fresh browser receives an isolated evaluator workspace. On macOS or Linux, use `python3` and `npm`. The parser uses the Python standard library and automatically picks the repository virtual environment. SQLite state is stored in `.runtime/campusfest.sqlite` by default. Use Profile & Settings to reset your demo or switch between the five role presets.
+Open [the local dashboard](http://127.0.0.1:3000). A fresh browser starts an isolated demo workspace. SQLite stores local state in `.runtime/campusfest.sqlite`. On macOS or Linux, use `python3` and `npm`. The app detects the repository’s virtual environment when launching the parser.
 
-To use Gemini, set `AI_PROVIDER=gemini` and `GEMINI_API_KEY` in `.env.local`, then restart the app. `AI_MODEL` defaults to `gemini-3.8-flash` for Gemini. For OpenAI, set `AI_PROVIDER=openai`, `OPENAI_API_KEY`, and `AI_MODEL` to a model that supports Responses API tools and structured output. Dashboard analytics, forecasts and manual approvals work without a provider. [Deployment guide](docs/DEPLOYMENT.md)
+### Configure Copilot and quota-aware routing
 
-## Demo walkthrough
+Copy [`.env.example`](.env.example) to `.env.local` if you haven't already. To use Gemini alone, set `AI_PROVIDER=gemini` and `GEMINI_API_KEY`. Gemini starts simple questions on Flash-Lite and more involved questions on Flash. Set `GEMINI_LOG_USAGE=1` to log Gemini's reported token counts.
 
-1. Replay **14 March**, **15 March**, **11 April** and **20 April 2025**. Compare changes in targets, registered people, attendance and credits. Hover over or tap a chart mark to see its values. Use **Tab** to enter a chart, the arrow keys to move between marks, and **Esc** to dismiss the tooltip.
-2. In **Data Workspace**, upload `data/fixtures/renamed-growth.csv`. Confirm daily additive reporting, INR and Asia/Kolkata. The workbook-style aliases resolve to 450 reported registrations, 200 reported visitors and ₹38,000 spend. Fork the import and change source row 5, `net_inr`, to 12,000 to see the cost change to ₹205 per reported visitor. The original import remains ₹190.
-3. Upload the missing-attendance fixture and inspect unavailable visitor cost. Upload the inventory fixture as generic JSON and group the sum of `units` by category. To compare imports, align definitions, period and currency. Relationship approval checks the destination key for duplicates before any join.
-4. In **Budget & Forecast**, set 4,500 registrations, 90% strict show-up, zero walk-ins and a 4,000 cap. The projection is 4,050 before capacity and 4,000 constrained. Calculator inputs stay in place in the current session. Use the reset icon in a tile to restore its defaults. Transfer previews use observed campaign costs from the selected dataset and dates, or you can enter your own marginal efficiencies for an allocation.
-5. Switch to **Growth plan**. Record observations, edit campaign or task records, and review experiment gates. Preview a ₹15,000 transfer from Targeted digital to College clubs, cancel it, and preview a fresh draft. Confirm it as Growth Lead. Refresh and inspect allocations and the audit log.
-6. With Gemini or OpenAI configured, start in Analyze mode, compare Paid Social with College Partnerships, then ask for the result with a different date range or transfer amount. Ask for guardian consent in the original source. In the editable plan, use Execute to draft a transfer and task. Inspect the exact proposal and confirm it in the UI. Switch datasets to see earlier chat evidence marked as such.
-7. Drag widgets by their handles or use the Move buttons in **Profile & Settings**. The Add widget menu lists widgets available to add. Save the layout to apply the order and sizes. Each profile has its own preferences and conversations.
+To share traffic across providers, set `AI_PROVIDER=auto` and add credentials for at least two providers. For example, keep `GEMINI_API_KEY`, add `GROQ_API_KEY`, and set `AI_PROVIDER_ORDER=gemini,groq`. Restart the app after updating `.env.local`. The default order is Gemini, Groq, Cloudflare Workers AI, and OpenRouter. The router uses only configured providers, compares available quota signals, and uses the configured order to break ties.
 
-### Appearance
+| Provider | What Copilot can check |
+| --- | --- |
+| Gemini | Throttling responses and retry windows. |
+| Groq | Remaining daily requests and per-minute tokens reported by the API. |
+| Cloudflare Workers AI | Local estimate of Neurons used by the default model. Set both `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. |
+| OpenRouter | Local count of free-model requests. Set `OPENROUTER_API_KEY`. The dollar balance is separate from the free request allowance. |
 
-Use the palette button in the top bar to apply a theme. In **Profile & Settings → Appearance**, choose a preview, then select **Apply theme** or **Cancel preview**. **System** follows your device and uses Campus Classic in light mode and Graphite Pro in dark mode. **Reset appearance** restores Campus Classic. Use **Save layout** for density changes. Theme choices are stored per profile and workspace.
+Local estimates reset when the app restarts and cover only this server's usage. When a provider hits a limit or becomes unavailable, Copilot can switch providers. If it has already gathered evidence, it can reuse that evidence to finish the answer without rerunning the tools. The provider and model appear for four seconds after the reply and remain available under **Reply details**.
 
-## Research and analytical definitions
+Use **Pin insight** to keep an answer in **Pinned insights** at the top of its conversation and in **Profile & Settings**. Open a pinned answer to read its text and evidence, or unpin it to remove it from both places.
 
-Delhi is the planning market. The University of Delhi college directory supports a campus-partnership prospect list. Metro coverage makes station access a practical venue-screening criterion. Audience reach, acquisition volume, consent and venue capacity are planning inputs that require validation with partner and venue records. [University of Delhi colleges](https://beta.du.ac.in/all-clg/) · [Delhi Metro network map](https://new.delhimetrorail.com/en/network_map)
+Mistral requires billing and is available as an explicit opt-in. OpenAI is available in single-provider mode. Dashboard analytics, forecasting, and manual execution work without provider credentials. [Provider settings and quota details](docs/DEPLOYMENT.md#quota-aware-provider-routing)
 
-The four-page assignment evaluates quantitative ambition and prioritization, experimental decision-making, working analytics and management, embedded AI, and communication. The product is the Challenge A attendee-growth deliverable. The assignment also calls for a separate, named, three-slide strategy PDF. [Original RISA assignment](sources/RISA%20Growth%20APM%20Assignment.pdf)
+## Try the application
 
-The source is a synthetic replay covering 15 January to 20 April 2025 with a two-day April event. The import retains the original binary, all 11 sheets and source row numbers. It skips 26 exact stable-ID copies. Conflicting stable IDs and contradictory status ties are quarantined. The active historical targets come from the latest eligible version at the end of the selected IST date.
+1. **Replay the event.** Compare **14 March** with **15 March** for the budget-cap revision. Then compare **11 April** with **20 April** for verified attendance and late spend credits. Hover, tap, or use Tab and the arrow keys to inspect a chart point.
+2. **Upload an unfamiliar dataset.** In **Data Workspace**, import `data/fixtures/renamed-growth.csv` as daily additive reporting in INR and Asia/Kolkata. Expect 450 reported registrations, 200 reported visitors, and ₹38,000 spend. Then try the missing-attendance or generic inventory fixture. [Fixture guide](data/fixtures/README.md)
+3. **Run a scenario.** In **Budget & Forecast**, enter 4,500 registrations, 90% expected registered show-up, zero walk-ins, and a capacity of 4,000. The projected attendance is 4,050 before the cap and 4,000 after it. [Planning assumptions and experiment gates](specs/03-strategy-decisions.md)
+4. **Track a decision.** Switch to **Growth plan**, preview a ₹15,000 transfer from Targeted digital to College clubs, and review the exact changes before confirming as Growth Lead. Inspect the audit log after refreshing. With a provider configured, try the same workflow through Copilot. [Evaluator walkthrough](evals/demo-walkthrough.md)
+5. **Customize the dashboard.** Open the profile button at the bottom of the sidebar and choose **Dashboard layout**. Drag widgets or use the Move buttons, then save the layout. Use the palette button for a quick theme switch, or choose **Settings** in the profile menu to preview and apply a theme.
 
-- **People and attendance.** Identified and registered counts use distinct external person IDs. Verified visitors require an admitted and verified event-window check-in. The 20 April replay has 3,625 identified people, 2,800 registered, 2,500 confirmed, and 2,050 verified visitors. The 1,925 registered visitors imply 68.75% strict show-up. The 125 walk-ins bring gross yield to 73.21%.
-- **Campaign efficiency.** CPR uses net posted spend divided by distinct people attributed to their first eligible registration. CPA uses the first eligible verified admission's recorded campaign. Unattributed visitors retain their own bucket. Campus Ambassadors plus College Partnerships account for 775 visitors and adding Community Groups brings that to 940. Paid Social spent ₹93,000 for 340 attributed visitors. College Partnerships spent ₹31,000 for 385. These are observed attributed costs.
-- **Budget and funnel.** Final spend of ₹274,000 includes ₹2,500 net late credits compared with the pre-event snapshot. The final ₹300,000 cap leaves ₹26,000. Visitor attainment is 2,050 ÷ 2,200 = 93.18%. The nested funnel loses 825 from identified to registered and 875 from registered to verified registered visitors. Sum-of-platform reach is a reported activity proxy. [Workbook source and manifest](data/source-manifest.json)
-- **Planning model.** Base and stretch assumptions use 800k and 900k reported reach, 3,500 and 4,500 registrations, and 3,000 and 4,000 visitors. The implied registration yields are 0.4375% and 0.5% of reported reach. Required registered show-up with zero walk-ins is 85.71% and 88.89%. At the observed 68.75%, the same registration volumes imply 2,406.25 and 3,093.75 expected registered attendees before capacity. A ₹300,000 cap implies planned blended cost per outcome of ₹100 at base and ₹75 at stretch. The provisional 4,000-person capacity, ₹300,000 budget, and eight-week horizon are assumptions.
-- **Portfolio choices.** Ranked score is base incremental contribution × confidence ÷ allocation in thousands of INR. Referrals and attendance reminders rank first on that score, followed by college partnerships, school outreach and targeted digital. School activity requires verified aggregate guardian consent and supervision. The five experiment gates distinguish inadequate samples, change thresholds and hard guardrails. Acquisition and recovery share an overlap-adjusted registration pool. [Strategy and experimental thresholds](specs/03-strategy-decisions.md)
+If you have the optional `different_datasets/` pack, upload files from its `datasets/` folder. Keep its question sets and answer keys separate. The theme evaluation uses its 5,000-row campaign CSV when available.
 
-## Implementation and verification
+## Engineering and verification
 
-The server and shared analytics are TypeScript running on Node. The browser uses native modules, keyboard-operable controls, SVG charts and accessible data tables. Persistence uses optimistic transactional revisions over SQLite locally or the same parameterized storage contract over PostgreSQL. An isolated Python parser handles CSV, flat JSON and bounded XLSX XML. The Copilot supports Gemini's native API and the OpenAI Responses API with allowlisted tools, safe chart specs and explicit approval.
+The application uses a Node.js and TypeScript server, native browser modules, SVG charts, a bounded Python parser, and SQLite or PostgreSQL for persistence. The dashboard and Copilot share deterministic analytics. Historical data remains read-only. Plans, upload versions, and sandbox edits have separate scopes. [Code map and project constraints](CONTEXT.md)
 
 ```powershell
 npm.cmd run build
@@ -57,6 +96,13 @@ npm.cmd run test:browser
 npm.cmd run test:themes
 ```
 
-On Windows the browser suite uses installed Chrome or Edge. On other systems install Playwright Chromium with `npx playwright install chromium`, or set `CHROMIUM_PATH`. The browser suite starts an isolated local server unless `TEST_ORIGIN` is set. It writes real screenshots to `test-results/`.
+Browser tests use Chrome, Edge, or Playwright Chromium. Set `CHROMIUM_PATH` for a custom executable. Tests write screenshots under `test-results/`. The documented baseline includes **39 automated tests**, browser regression at **five viewport sizes**, and **18 theme cases**. Live-provider and hosted PostgreSQL checks remain open in the evaluation report. [Actual results and limitations](docs/EVAL_RESULTS.md) · [Implementation checkpoints](PLANS.md)
+## Dashboard modules
 
-See actual results, case coverage, limitations and remaining deployment checks. [Evaluation results](docs/EVAL_RESULTS.md) · [Implementation checkpoints](PLANS.md)
+Collapsible navigation separates growth analytics, planning and operations, and workspace tools. Use the common date and campaign filters to investigate a metric. Event Track Analytics appears when an upload has an explicitly mapped event-track field and an additive visitor or registration measure. Budget & Financial Intelligence contains allocation tools. Forecasting & Scenario Intelligence contains estimation and saved scenarios.
+
+Chart controls open source evidence, expand a visualization, export scoped CSV rows, and attach the chart to Copilot. Save chart view to keep table columns, sorting and format for the active dataset version. Pin widget adds it to Executive Overview through the existing layout. Save comparisons in Data Workspace & Quality.
+
+- [Phase 13 metrics and interaction contract](specs/13-dashboard-metrics-expansion.md)
+- [Repository file index](FILE_INDEX.md)
+- [Evaluation results](docs/EVAL_RESULTS.md)

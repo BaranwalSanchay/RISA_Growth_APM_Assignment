@@ -78,9 +78,11 @@ export function updatePlan(session:Identity,kind:string,body:Input) {
         if(start&&end&&end<start)fail('Campaign end must follow start')
         const budget=whole(body.budget,'Allocation'), min=whole(body.min??0,'Minimum allocation'),max=whole(body.max??state.plan.cap,'Maximum allocation')
         const commitment=whole(body.committed??0,'Open commitments')
+        const visitorTarget=body.visitorTarget===undefined?before?.visitorTarget??null:body.visitorTarget===''||body.visitorTarget===null?null:whole(body.visitorTarget,'Campaign visitor target')
+        const visitorTargetEffective=visitorTarget===null?null:before&&visitorTarget===before.visitorTarget?before.visitorTargetEffective:new Date(Date.now()+19800000).toISOString().slice(0,10)
         after={...before,id:before?.id??randomUUID(),title:text(body.title,'Campaign name'),owner:choice(body.owner,roles,'owner'),
           status:choice(body.status,campaignStatuses,'campaign status'),channel:text(body.channel,'Channel',80),strategy:text(body.strategy,'Objective',350,false),start,end,
-          budget,base:whole(body.base??0,'Base contribution'),stretch:whole(body.stretch??0,'Stretch contribution'),min,max,committed:commitment}
+          budget,base:whole(body.base??0,'Base contribution'),stretch:whole(body.stretch??0,'Stretch contribution'),min,max,committed:commitment,visitorTarget,visitorTargetEffective}
         if(session.actor==='campaign_manager'&&(budget!==before?.budget||commitment!==(before?.committed??0)||min!==(before?.min??0)||max!==(before?.max??state.plan.cap)))fail('Finance changes require a Growth Lead',403)
         if(budget<floor(state,after)||budget>max||allocation(state)-(before?.budget??0)+budget>state.plan.cap)fail('Allocation violates cap, campaign limits or posted spend and commitments',409)
         checkCampaignStatus(state,after.id,after.status)
@@ -165,7 +167,8 @@ export function draft(session:Identity,body:Input,evidence:string[]=[]) {
     planOnly(state)
     if(body.revision!=null&&body.revision!==state.revision)fail('Plan changed. Request a fresh draft.',409)
     const diff=proposalDiff(state,body,session)
-    const proposal={id:randomUUID(),diff,hash:sha(JSON.stringify(diff)),state:'pending',actor:ownerKey(session),dataset:'plan',revision:state.revision,expires:Date.now()+15*60000,evidence}
+    const createdAt=Date.now()
+    const proposal={id:randomUUID(),diff,hash:sha(JSON.stringify(diff)),state:'pending',actor:ownerKey(session),dataset:'plan',revision:state.revision,createdAt,expires:createdAt+15*60000,evidence}
     state.approvals[proposal.id]=proposal
     return proposal
   })
@@ -178,7 +181,7 @@ export function settle(session:Identity,id:string,hash:string,confirm:boolean) {
     if(proposal.state==='confirmed'&&confirm)return proposal
     if(proposal.state==='cancelled'&&!confirm)return proposal
     if(proposal.state!=='pending')fail('Draft is no longer pending',409)
-    if(!confirm){proposal.state='cancelled';return proposal}
+    if(!confirm){proposal.state='cancelled';proposal.settledAt=Date.now();return proposal}
     planOnly(state)
     if(Date.now()>proposal.expires||proposal.revision!==state.revision)fail('Draft expired or plan changed. Preview a new draft.',409)
     const diff=proposal.diff
@@ -199,6 +202,7 @@ export function settle(session:Identity,id:string,hash:string,confirm:boolean) {
     }
     audit(state,session,'proposal.confirm',null,{id,diff,evidence:proposal.evidence})
     proposal.state='confirmed'
+    proposal.settledAt=Date.now()
     proposal.committedRevision=state.revision
     return proposal
   })

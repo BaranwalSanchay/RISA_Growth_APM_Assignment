@@ -25,5 +25,7 @@ Use keyboard-accessible grid layout (drag/drop plus move buttons), responsive br
 ## Copilot
 Global toggle, dataset and scope chips, selectable eight modes, estimation method/scenario selectors when relevant, saved threads, suggested prompts based on capability, multiline composer, visible progress/error, evidence-linked answer cards, safe generated charts, comparison table, proposed action diff with confirm/cancel, stale/permission/conflict handling, pin insight. Mode changes affect tools, not only tone. Chat remains accessible on every route.
 
+Saved conversations can be renamed. Pinning keeps the answer accessible at the top of its own conversation and in the profile’s saved insights. Reply metadata appears briefly after a reply and remains available in its details. The multiline composer grows upward while the transcript scrolls independently. Sending animations respect the browser’s reduced-motion preference.
+
 ## Visual acceptance
 Inspect screenshots and actual UI at 1440×900, 1024×768, 390×844; test keyboard, focus, contrast, touch, overflow, chart alternatives, tooltip readability, data refresh, missing schema states and all profile templates. No placeholder buttons, duplicate cards or hardcoded chart series. Record real screenshots and limitations.

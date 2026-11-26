@@ -2,14 +2,112 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 process.env.SQLITE_PATH=':memory:'
-const {openDemo,workspace}=await import('../server/db.ts')
+const {openDemo,workspace,mutate,ownerKey}=await import('../server/db.ts')
 const {activateDataset}=await import('../server/datasets.ts')
 const {chat,chatThreads}=await import('../server/ai.ts')
 const {settle}=await import('../server/execution.ts')
-const {providerConfig}=await import('../server/ai-provider.ts')
+const {completeTurn,providerConfig,providerOptions,providersForTurn}=await import('../server/ai-provider.ts')
 type RequestBody={input:Record<string,any>[],tools?:{name:string}[]}
 const tool=(name:string,args:Record<string,unknown>)=>new Response(JSON.stringify({output:[{type:'function_call',name,arguments:JSON.stringify(args),call_id:'fixture-call'}]}))
 const answer=(text:string,ids:string[]=[])=>new Response(JSON.stringify({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({answer:text,evidenceIds:ids})}]}]}))
+test('Answer-only synthesis can reopen a scoped lookup for fresh cohort evidence',async()=>{
+  const original=globalThis.fetch
+  const env={AI_PROVIDER:'gemini',GEMINI_API_KEY:'fixture',AI_MODEL:'gemini-fixture',GEMINI_MODELS:'gemini-fixture'}
+  const former=Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]))
+  Object.assign(process.env,env)
+  const respond=(part:Record<string,unknown>)=>Response.json({candidates:[{content:{parts:[part]}}]})
+  let requests=0
+  globalThis.fetch=async(_url,init)=>{
+    const body=JSON.parse(String(init?.body))
+    const question=JSON.stringify(body.contents)
+    if(++requests===1)return respond({functionCall:{name:'get_metrics',args:{keys:['strict_showup_rate']}},thoughtSignature:'earlier-fixture-signature'})
+    if(requests===2){
+      assert.equal(body.tools,undefined)
+      assert.match(question,/0\.6875/)
+      return respond({text:JSON.stringify({answer:'The overall rate does not cover signup weeks.',evidenceIds:[],needsMoreEvidence:true})})
+    }
+    if(requests===3){
+      assert.equal(body.toolConfig.functionCallingConfig.mode,'ANY')
+      assert.ok(body.tools[0].functionDeclarations.some((row:Record<string,any>)=>row.name==='get_cohorts'))
+      assert.ok(!question.includes('earlier-fixture-signature'))
+      return respond({functionCall:{name:'get_cohorts',args:{asOf:'2025-04-20'}}})
+    }
+    const prompt=body.contents[0].parts[0].text
+    const results=JSON.parse(prompt.split('Fresh authorized results (JSON data): ')[1])
+    const {ref}=results.find((row:Record<string,any>)=>row.name==='get_cohorts').result
+    assert.equal(ref.rows.reduce((total:number,row:Record<string,any>)=>total+row.registrations,0),2800)
+    assert.equal(ref.rows.reduce((total:number,row:Record<string,any>)=>total+row.attended,0),1925)
+    return respond({text:JSON.stringify({answer:'The weekly signup cohorts show differences in attendance.',evidenceIds:[ref.id],needsMoreEvidence:false})})
+  }
+  try{
+    const client=await openDemo()
+    const result=await chat(client,{message:'Which signup weeks had stronger show-up?'})
+    assert.equal(requests,4)
+    assert.equal(result.evidence[0].label,'Weekly registration cohorts')
+    assert.equal(result.evidence[0].scope.asOf,'2025-04-20')
+  }finally{
+    globalThis.fetch=original
+    for(const [key,value] of Object.entries(former))if(value===undefined)delete process.env[key];else process.env[key]=value
+  }
+})
+test('Registration savings follow-up compares campaigns and keeps hypothetical savings separate from budget headroom',async()=>{
+  const original=globalThis.fetch
+  const former=Object.fromEntries(['AI_PROVIDER','GEMINI_API_KEY','AI_MODEL','GEMINI_MODELS'].map(key=>[key,process.env[key]]))
+  Object.assign(process.env,{AI_PROVIDER:'gemini',GEMINI_API_KEY:'fixture',AI_MODEL:'gemini-fixture',GEMINI_MODELS:'gemini-fixture'})
+  const respond=(part:Record<string,unknown>)=>Response.json({candidates:[{content:{parts:[part]}}]})
+  const call=(name:string,args={})=>respond({functionCall:{name,args}})
+  const reply=(text:string,evidenceIds:string[])=>respond({text:JSON.stringify({answer:text,evidenceIds})})
+  const question='Which channel can the saved cost be directed?'
+  let ranFirstComparison=false
+  globalThis.fetch=async(_url,init)=>{
+    const body=JSON.parse(String(init?.body))
+    const parts=body.contents.flatMap((item:Record<string,any>)=>item.parts)
+    const results=parts.flatMap((part:Record<string,any>)=>part.functionResponse?[part.functionResponse]:[])
+    const names=body.tools?.[0].functionDeclarations.map((row:Record<string,any>)=>row.name)
+    const isFollowUp=parts.some((part:Record<string,any>)=>part.text===question)
+    if(!results.length){
+      if(!isFollowUp){
+        assert.ok(names.includes('registration_cost_scenario'))
+        return call('registration_cost_scenario',{targetCost:95})
+      }
+      assert.deepEqual(names,['campaign_performance'])
+      assert.match(JSON.stringify(parts),/What if cost per reg is Rs 95\?/)
+      ranFirstComparison=true
+      return call('campaign_performance')
+    }
+    const campaign=results.find((row:Record<string,any>)=>row.name==='campaign_performance')?.response
+    const scenario=results.find((row:Record<string,any>)=>row.name==='registration_cost_scenario')?.response.ref
+    if(campaign&&!scenario){
+      const referrals=campaign.rows.find((row:Record<string,any>)=>row.id==='C05')
+      assert.equal(referrals.name,'Student Referrals')
+      assert.equal(referrals.registrations,350)
+      assert.equal(referrals.cpr,19000/350)
+      assert.ok(names.includes('registration_cost_scenario'))
+      return call('registration_cost_scenario',{targetCost:95})
+    }
+    assert.deepEqual(scenario.rows[0],{registrations:2800,observedSpend:274000,targetCost:95,projectedSpend:266000,spendReduction:8000,currency:'INR'})
+    return isFollowUp
+      ?reply('Student Referrals is a candidate for a pilot based on observed efficiency.',[campaign.id,scenario.id])
+      :reply('At fixed registration volume the target cost would reduce spend.',[scenario.id])
+  }
+  try{
+    const client=await openDemo()
+    const scenario=await chat(client,{message:'What if cost per reg is Rs 95?'})
+    assert.equal(scenario.mode,'what_if')
+    await mutate(client,state=>{
+      const saved=state.chats[ownerKey(client)]
+      saved.push({...saved[0],mode:'analyze',text:question},{...saved[1],mode:'analyze',text:'Data does not specify eligible channels.'})
+    })
+    const followUp=await chat(client,{message:question})
+    assert.equal(ranFirstComparison,true)
+    assert.equal(followUp.mode,'optimize')
+    assert.deepEqual(followUp.evidence.map(row=>row.label),['Campaign performance','Registration cost scenario'])
+    assert.equal(followUp.proposal,undefined)
+  }finally{
+    globalThis.fetch=original
+    for(const [key,value] of Object.entries(former))if(value===undefined)delete process.env[key];else process.env[key]=value
+  }
+})
 test('V12/E22 mocked transport: changed context blocks late replies and numeric follow-ups query new scope',async()=>{
   const original=globalThis.fetch
   process.env.OPENAI_API_KEY='fixture-key'
@@ -49,6 +147,8 @@ test('V12/E22 mocked transport: changed context blocks late replies and numeric 
     assert.deepEqual(seen,[2050,0,2050])
     const messages=chatThreads(await workspace(client),client,'default')
     assert.equal(messages.messages.length,4)
+    assert.deepEqual(messages.messages[0],JSON.parse(JSON.stringify(first.question)))
+    assert.deepEqual(messages.threads,[{id:'default',label:'Verified visitor totals?'}])
   }finally{globalThis.fetch=original;delete process.env.OPENAI_API_KEY;delete process.env.AI_MODEL}
 })
 test('E16–E17/V21 mocked transport: model tool drafts an exact action and UI endpoint confirms it',async()=>{
@@ -85,10 +185,18 @@ test('Provider selection enables Gemini from its key and respects explicit confi
   assert.equal(providerConfig({AI_PROVIDER:'gemini',OPENAI_API_KEY:'fixture'}),null)
   assert.equal(providerConfig({AI_PROVIDER:'openai',OPENAI_API_KEY:'fixture',GEMINI_API_KEY:'fixture',AI_MODEL:'gpt-fixture'})?.name,'openai')
 })
+test('Automatic model routing prefers Flash-Lite for simple questions and exposes no Gemini credentials',()=>{
+  const env={GEMINI_API_KEY:'fixture'}
+  assert.deepEqual(providerOptions(env),{name:'gemini'})
+  assert.deepEqual(providersForTurn(true,env).map(row=>row.model),['gemini-3.5-flash-lite','gemini-3.8-flash'])
+  assert.deepEqual(providersForTurn(false,env).map(row=>row.model),['gemini-3.8-flash','gemini-3.5-flash-lite'])
+  assert.deepEqual(providersForTurn(true,{...env,AI_MODEL:'gemini-fixture',GEMINI_MODELS:' gemini-fixture, gemini-alt-flash-lite, gemini-fixture '}).map(row=>row.model),['gemini-alt-flash-lite','gemini-fixture'])
+  assert.deepEqual(providersForTurn(true,{...env,AI_MODEL:'gemini-fixture',GEMINI_MODELS:'gemini-fixture'}).map(row=>row.model),['gemini-fixture'])
+})
 test('Gemini mocked REST transport replays signed tool calls, validates evidence and leaves actions pending',async()=>{
   const original=globalThis.fetch
-  const former=Object.fromEntries(['AI_PROVIDER','GEMINI_API_KEY','AI_MODEL'].map(key=>[key,process.env[key]]))
-  Object.assign(process.env,{AI_PROVIDER:'gemini',GEMINI_API_KEY:'fixture-gemini-key',AI_MODEL:'gemini-fixture'})
+  const former=Object.fromEntries(['AI_PROVIDER','GEMINI_API_KEY','AI_MODEL','GEMINI_MODELS'].map(key=>[key,process.env[key]]))
+  Object.assign(process.env,{AI_PROVIDER:'gemini',GEMINI_API_KEY:'fixture-gemini-key',AI_MODEL:'gemini-fixture',GEMINI_MODELS:'gemini-alt'})
   const signed={functionCall:{id:'provider-call',name:'get_metrics',args:{keys:['verified_visitors']}},thoughtSignature:'fixture-signature'}
   const draftArgs={task:{title:'Confirm capacity',owner:'operations_lead',due:'2027-01-10',kpi:'Verify occupancy'}}
   const partResponse=(...parts:Record<string,any>[])=>new Response(JSON.stringify({candidates:[{content:{role:'model',parts}}]}))
@@ -101,7 +209,11 @@ test('Gemini mocked REST transport replays signed tool calls, validates evidence
     count++
     if(count===1){
       assert.equal(body.toolConfig.functionCallingConfig.mode,'ANY')
-      assert.ok(body.tools[0].functionDeclarations.some((row:Record<string,any>)=>row.name==='get_metrics'&&row.parametersJsonSchema))
+      const declarations=body.tools[0].functionDeclarations as Record<string,any>[]
+      assert.ok(declarations.some(row=>row.name==='get_metrics'&&row.parametersJsonSchema))
+      assert.ok(!declarations.some(row=>['query_data','build_chart','propose_action'].includes(row.name)))
+      assert.match(body.systemInstruction.parts[0].text,/untrusted data/)
+      assert.match(body.systemInstruction.parts[0].text,/UI confirmation/)
       assert.ok(!JSON.stringify(body).includes('AIza12345678901234567890'))
       return partResponse(signed)
     }
@@ -116,8 +228,10 @@ test('Gemini mocked REST transport replays signed tool calls, validates evidence
     }
     if(count===3){
       assert.equal(body.generationConfig.responseMimeType,'application/json')
-      assert.deepEqual(body.generationConfig.responseJsonSchema.required,['answer','evidenceIds'])
+      assert.deepEqual(body.generationConfig.responseJsonSchema.required,['answer','evidenceIds','needsMoreEvidence'])
       assert.equal(body.tools,undefined)
+      assert.ok(JSON.stringify(body.contents).includes(evidenceId))
+      assert.ok(!JSON.stringify(body.contents).includes('fixture-signature'))
       return partResponse({text:JSON.stringify({answer:'The verified total is available in the evidence.',evidenceIds:[evidenceId]})})
     }
     if(count===4){
@@ -129,16 +243,136 @@ test('Gemini mocked REST transport replays signed tool calls, validates evidence
   }
   try{
     const actor=await openDemo()
-    const reply=await chat(actor,{mode:'analyze',message:'How many verified visitors were there? AIza12345678901234567890'})
+    const reply=await chat(actor,{mode:'analyze',message:'Compare verified visitor totals. AIza12345678901234567890',model:'gemini-alt'})
     assert.equal(reply.provider,'gemini')
+    assert.equal(reply.model,'gemini-fixture')
+    assert.partialDeepStrictEqual(chatThreads(await workspace(actor),actor,'default').messages.at(-1),{model:'gemini-fixture'})
     assert.equal(reply.evidence[0].value,2050)
     await activateDataset(actor,'plan')
     const result=await chat(actor,{mode:'execute',message:'Draft a capacity verification task.'})
+    assert.equal(result.model,'gemini-fixture')
     assert.equal(result.proposal?.state,'pending')
     assert.equal((await workspace(actor)).plan.tasks.length,0)
     await settle(actor,result.proposal!.id,result.proposal!.hash,true)
     assert.equal((await workspace(actor)).plan.tasks[0].title,'Confirm capacity')
     assert.equal(count,5)
+  }finally{
+    globalThis.fetch=original
+    for(const [key,value] of Object.entries(former))if(value===undefined)delete process.env[key];else process.env[key]=value
+  }
+})
+
+test('Gemini caps oversized requests before transmission and logs only numeric usage and request metadata',async()=>{
+  const original=globalThis.fetch,info=console.info
+  const former=Object.fromEntries(['GEMINI_MAX_REQUEST_BYTES','GEMINI_LOG_USAGE'].map(key=>[key,process.env[key]]))
+  Object.assign(process.env,{GEMINI_MAX_REQUEST_BYTES:'8192',GEMINI_LOG_USAGE:'1'})
+  const config=providerConfig({GEMINI_API_KEY:'private-fixture-key'})!
+  const logged:string[]=[]
+  let requests=0,requestBytes=0
+  console.info=(line:string)=>logged.push(line)
+  globalThis.fetch=async(_url,init)=>{
+    requests++
+    requestBytes=Buffer.byteLength(String(init?.body))
+    return Response.json({usageMetadata:{promptTokenCount:19,candidatesTokenCount:8,thoughtsTokenCount:3,totalTokenCount:30},
+      candidates:[{content:{parts:[{text:'fixture'}]}}]})
+  }
+  try{
+    const send=(content:string)=>completeTurn(config,[{role:'user',content}],[],false,'private-fixture-policy',{type:'object'},AbortSignal.timeout(5000))
+    await assert.rejects(send('界'.repeat(3000)),{status:422,message:/request budget/})
+    assert.equal(requests,0)
+    await send('private-fixture-question')
+    assert.equal(requests,1)
+    assert.deepEqual(logged.map(line=>JSON.parse(line)),[{provider:'gemini',model:'gemini-3.8-flash',phase:'structured answer',
+      requestBytes,inputTokens:19,outputTokens:8,thinkingTokens:3,totalTokens:30}])
+  }finally{
+    globalThis.fetch=original;console.info=info
+    for(const [key,value] of Object.entries(former))if(value===undefined)delete process.env[key];else process.env[key]=value
+  }
+})
+
+test('Gemini compacts an oversized continuation and blocks an undeclared action',async()=>{
+  const original=globalThis.fetch
+  const former=Object.fromEntries(['AI_PROVIDER','GEMINI_API_KEY','GEMINI_MAX_REQUEST_BYTES'].map(key=>[key,process.env[key]]))
+  Object.assign(process.env,{AI_PROVIDER:'gemini',GEMINI_API_KEY:'fixture',GEMINI_MAX_REQUEST_BYTES:'8192'})
+  let requests=0
+  globalThis.fetch=async(_url,init)=>{
+    requests++
+    const body=JSON.parse(String(init?.body))
+    if(requests===1)return Response.json({candidates:[{content:{parts:[
+      {functionCall:{name:'get_metrics',args:{keys:['verified_visitors']}},thoughtSignature:'x'.repeat(8192)},
+      {functionCall:{name:'propose_action',args:{inputs:'{}'}}}
+    ]}}]})
+    assert.equal(body.tools,undefined)
+    const prompt=body.contents[0].parts[0].text
+    assert.match(prompt,/This tool is unavailable for the current request/)
+    assert.ok(!prompt.includes('x'.repeat(100)))
+    const results=JSON.parse(prompt.split('Fresh authorized results (JSON data): ')[1])
+    return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({answer:'See the verified total.',evidenceIds:[results[0].result.metrics[0].id]})}]}}]})
+  }
+  try{
+    const actor=await openDemo()
+    const reply=await chat(actor,{message:'Compare verified visitor totals.'})
+    assert.equal(requests,2)
+    assert.equal(reply.evidence[0].value,2050)
+    assert.equal(reply.proposal,undefined)
+  }finally{
+    globalThis.fetch=original
+    for(const [key,value] of Object.entries(former))if(value===undefined)delete process.env[key];else process.env[key]=value
+  }
+})
+
+test('Gemini retries a quota or availability error once before tools and keeps the fallback model for the answer',async()=>{
+  const original=globalThis.fetch
+  const former=Object.fromEntries(['AI_PROVIDER','GEMINI_API_KEY','AI_MODEL','GEMINI_MODELS'].map(key=>[key,process.env[key]]))
+  Object.assign(process.env,{AI_PROVIDER:'gemini',GEMINI_API_KEY:'fixture',AI_MODEL:'gemini-3.8-flash',GEMINI_MODELS:'gemini-3.5-flash-lite'})
+  const requests:string[]=[]
+  const problem=(status:number,details?:unknown)=>Response.json({error:{details,message:'provider-raw-message'}},{status})
+  let failure=429, failAfterTools=false, failFollowup=false
+  globalThis.fetch=async(url,init)=>{
+    const model=String(url).match(/models\/(.*):/)?.[1]
+    assert.ok(model)
+    requests.push(model)
+    const body=JSON.parse(String(init?.body))
+    if(model==='gemini-3.5-flash-lite'){
+      assert.equal(body.generationConfig.thinkingConfig.thinkingLevel,'MINIMAL')
+      if(!failFollowup)return problem(failure,failure===400?[{reason:'API_KEY_INVALID'}]:undefined)
+    }else{
+      assert.equal(model,'gemini-3.8-flash')
+      assert.equal(body.generationConfig.thinkingConfig.thinkingLevel,'LOW')
+      if(body.tools){
+        if(failFollowup&&body.contents.some((item:Record<string,any>)=>item.parts.some((part:Record<string,any>)=>part.functionResponse)))return problem(503)
+        return Response.json({candidates:[{content:{parts:[{functionCall:{name:'get_metrics',args:{keys:['verified_visitors']}},thoughtSignature:'primary-fixture-signature'}]}}]})
+      }
+    }
+    if(failAfterTools)return problem(503)
+    assert.equal(body.tools,undefined)
+    assert.ok(!JSON.stringify(body.contents).includes('primary-fixture-signature'))
+    assert.equal(body.generationConfig.responseMimeType,'application/json')
+    const context=body.contents[0].parts[0].text
+    const metrics=JSON.parse(context.split('Fresh authorized results (JSON data): ')[1].split('\n')[0])[0].result.metrics
+    assert.equal(metrics[0].value,failFollowup?0:2050)
+    if(failFollowup)assert.match(context,/Prior dialogue for references: .*How many verified visitors attended\?/)
+    return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({answer:'The historical count is in the evidence.',evidenceIds:[metrics[0].id]})}]}}]})
+  }
+  try{
+    const actor=await openDemo()
+    const question={message:'How many verified visitors attended?',model:'gemini-paid'}
+    const result=await chat(actor,question)
+    assert.equal(result.model,'gemini-3.8-flash')
+    assert.deepEqual(requests.splice(0),['gemini-3.5-flash-lite','gemini-3.8-flash','gemini-3.8-flash'])
+    failure=400
+    await assert.rejects(chat(actor,question),{status:503,message:/denied API access.*HTTP 400/})
+    assert.deepEqual(requests.splice(0),['gemini-3.5-flash-lite'])
+    failure=503
+    failAfterTools=true
+    await assert.rejects(chat(actor,question),{status:503,message:/gemini-3.8-flash, structured answer, HTTP 503/})
+    assert.deepEqual(requests.splice(0),['gemini-3.5-flash-lite','gemini-3.8-flash','gemini-3.8-flash'])
+    failAfterTools=false
+    failFollowup=true
+    const continued=await chat(actor,{message:'Compare through April eleven.',scope:{asOf:'2025-04-11'}})
+    assert.equal(continued.model,'gemini-3.5-flash-lite')
+    assert.equal(continued.evidence[0].value,0)
+    assert.deepEqual(requests,['gemini-3.8-flash','gemini-3.8-flash','gemini-3.5-flash-lite'])
   }finally{
     globalThis.fetch=original
     for(const [key,value] of Object.entries(former))if(value===undefined)delete process.env[key];else process.env[key]=value

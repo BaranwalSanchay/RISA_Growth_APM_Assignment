@@ -12,7 +12,8 @@ export const action=(name,label,value='',classes='')=>'<button type="button" dat
 export const empty=text=>'<p class="empty">'+esc(text)+'</p>'
 export const cap=(text,color='')=>'<span class="pill '+esc(color)+'">'+esc(text)+'</span>'
 export const header=(name,detail='',right='')=>'<div class="card-header"><div><h2>'+esc(name)+'</h2>'+(detail?'<p>'+esc(detail)+'</p>':'')+'</div>'+right+'</div>'
-export const card=(name,detail,body,span=12,right='')=>'<section class="card span'+span+'">'+header(name,detail,right)+body+'</section>'
+export const card=(name,detail,body,span=12,right='',id='')=>'<section class="card span'+span+'"'+
+  (id?' id="'+esc(id)+'" tabindex="-1" aria-label="'+esc(name)+'"':'')+'>'+header(name,detail,right)+body+'</section>'
 export const field=(name,label,value='',type='text',extra='')=>'<label class="field">'+esc(label)+'<input name="'+esc(name)+'" type="'+esc(type)+'" value="'+esc(value)+'" '+extra+'></label>'
 export const select=(name,label,options)=>'<label class="field">'+esc(label)+'<select name="'+esc(name)+'">'+options+'</select></label>'
 export const form=(id,body,button='Save')=>'<form data-form="'+esc(id)+'" class="stack">'+body+'<div class="actions"><button class="primary">'+esc(button)+'</button></div></form>'
@@ -27,6 +28,11 @@ icons.reset='M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6'
 icons.grip='M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01'
 icons.palette='M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-3.7 1.6 1.6 0 0 1 1-2.9h2a4 4 0 0 0 4-4c0-4.1-4.1-7.4-9-7.4z M7 12h.01m2-5h.01m5 0h.01m4 3h.01'
 icons.check='M5 12l4 4L19 6'
+icons.pin='M16 3l5 5-3 1-3 5-1 3-7-7 3-1 5-3z M10 14l-7 7'
+icons.edit='M4 20l1-5L16 4l4 4L9 19z M14 6l4 4'
+icons.send='M12 19V5 M6 11l6-6 6 6'
+icons.close='M6 6l12 12M18 6L6 18'
+icons.user='M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2'
 const legend=series=>'<div class="legend">'+series.map(([key,name,kind='actual'])=>'<span><i class="swatch" data-series-kind="'+kind+'" style="--swatch:'+seriesStyle(kind,key).color+'"></i>'+esc(name)+'</span>').join('')+'</div>'
 function chartPoint(index,x,y,heading,coordinates,shape) {
   return '<g data-chart-point data-x="'+x+'" data-y="'+y+'" data-heading="'+esc(heading)+'" data-coordinates="'+esc(JSON.stringify(coordinates))+
@@ -37,16 +43,25 @@ function chartPlot(width,height,label,content) {
   return '<div class="chart-plot"><svg class="chart" viewBox="0 0 '+width+' '+height+'" role="group" aria-label="'+esc(label)+
     '. Use arrow keys to inspect values.">'+content+'</svg><div class="chart-tooltip" aria-hidden="true" hidden></div></div>'
 }
-export function lineChart(rows,series,{xLabel='Date',formatX=dateLabel}={}) {
+export function lineChart(rows,series,{xLabel='Date',formatX=dateLabel,dated=false}={}) {
   if(!rows.length||!series.some(([key])=>rows.some(row=>Number.isFinite(row[key]))))return empty('No observations for this chart in the selected scope.')
   const width=620,height=238,left=47,right=13,top=13,bottom=35
   const values=series.flatMap(([key])=>rows.map(row=>row[key])).filter(Number.isFinite)
-  const min=Math.min(0,...values),max=Math.max(1,...values)
-  const x=index=>left+index/Math.max(1,rows.length-1)*(width-left-right)
+  const min=Math.min(0,...values),max=Math.max(0,...values)||1
+  const dates=dated?rows.map(row=>Date.parse(row.day)):[]
+  const elapsed=dates.at(-1)-dates[0]
+  const x=index=>left+(elapsed>0?(dates[index]-dates[0])/elapsed:index/Math.max(1,rows.length-1))*(width-left-right)
   const y=value=>top+(max-value)/(max-min)*(height-top-bottom)
   const ticks=[0,.25,.5,.75,1].map(part=>min+(max-min)*part)
-  const lines=ticks.map(value=>'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+y(value)+'" y2="'+y(value)+'" stroke="var(--gc-grid)"/><text x="'+(left-6)+'" y="'+(y(value)+4)+'" text-anchor="end">'+esc(number(Math.round(value)))+'</text>').join('')
-  const labels=rows.filter((row,index)=>index===0||index===rows.length-1||index % Math.max(2,Math.ceil(rows.length/4))===0 && index < rows.length-2).map(row=>'<text x="'+x(rows.indexOf(row))+'" y="'+(height-10)+'" text-anchor="'+(row===rows.at(-1)?'end':'middle')+'">'+esc(formatX(row.day).replace(/ \d{4}$/,''))+'</text>').join('')
+  const tickFormat=series[0][3]??number
+  const lines=ticks.map(value=>'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+y(value)+'" y2="'+y(value)+'" stroke="var(--gc-grid)"/><text x="'+(left-6)+'" y="'+(y(value)+4)+'" text-anchor="end">'+esc(tickFormat(value))+'</text>').join('')
+  let lastLabel=-Infinity
+  const labels=rows.map((row,index)=>{
+    const at=x(index), last=index===rows.length-1
+    if(index>0&&!last&&(at-lastLabel<90||x(rows.length-1)-at<90))return ''
+    lastLabel=at
+    return '<text x="'+at+'" y="'+(height-10)+'" text-anchor="'+(last?'end':'middle')+'">'+esc(formatX(row.day).replace(/ \d{4}$/,''))+'</text>'
+  }).join('')
   let pointIndex=0
   const paths=series.map(([key,label,kind='actual',formatter=number])=>{
     const {color,dash}=seriesStyle(kind,key)
@@ -91,14 +106,9 @@ export function scatter(rows,currency,scaleRows=rows,catalog=[]) {
 
 
 export function waterfall(points,currency){
-  const valid=points.filter(row=>Number.isFinite(row.spend)).slice(-16)
+  const valid=points.filter(row=>Number.isFinite(row.spend)&&Number.isFinite(row.change))
   if(!valid.length)return empty('There are no dated spend observations in this scope.')
-  let previous=0
-  const rows=valid.map((row,index)=>{
-    const before=previous
-    previous=row.spend
-    return {day:row.day,before,after:row.spend,change:row.spend-before,carried:index===0}
-  })
+  const rows=valid.map(row=>({day:row.day,before:row.spend-row.change,after:row.spend,change:row.change}))
   const min=Math.min(0,...rows.map(row=>row.after)),max=Math.max(1,...rows.map(row=>row.after))
   const y=value=>158-(value-min)/(max-min)*130
   const x=index=>55+index*650/rows.length

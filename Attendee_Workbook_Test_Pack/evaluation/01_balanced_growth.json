@@ -1,0 +1,580 @@
+{
+  "row_counts": {
+    "Read me": 8,
+    "Field guide": 86,
+    "Event": 1,
+    "Targets": 2,
+    "Campaigns": 7,
+    "Daily Marketing": 482,
+    "People": 1935,
+    "Interest and Engagement": 7820,
+    "Registrations": 1390,
+    "Registration History": 2767,
+    "Check-ins": 1590
+  },
+  "deduplicated_counts": {
+    "Daily Marketing": 480,
+    "Registration History": 2763,
+    "Check-ins": 1570
+  },
+  "snapshots": [
+    {
+      "date": "2025-03-14",
+      "identified_external": 1096,
+      "registered_external": 789,
+      "confirmed_external": 717,
+      "verified_external": 0,
+      "registered_visitors": 0,
+      "walkins": 0,
+      "verified_external_admission_events": 0,
+      "net_spend": 118392,
+      "reported_reach": 279127,
+      "strict_show_rate": null,
+      "cpa": null,
+      "target": {
+        "target_version": "Attendee launch plan",
+        "identified_external_people_goal": 1800,
+        "registration_goal": 1400,
+        "unique_external_visitors_goal": 1000,
+        "marketing_budget_inr": 190000
+      },
+      "channels": [
+        {
+          "campaign_id": "C01",
+          "campaign": "Campus Ambassadors",
+          "identified": 205,
+          "registrations": 156,
+          "verified_visitors": 0,
+          "spend": 22274,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C02",
+          "campaign": "Paid Social",
+          "identified": 226,
+          "registrations": 158,
+          "verified_visitors": 0,
+          "spend": 34800,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C03",
+          "campaign": "Creator Partners",
+          "identified": 127,
+          "registrations": 70,
+          "verified_visitors": 0,
+          "spend": 19445,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C04",
+          "campaign": "College Partnerships",
+          "identified": 192,
+          "registrations": 156,
+          "verified_visitors": 0,
+          "spend": 19092,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C05",
+          "campaign": "Student Referrals",
+          "identified": 142,
+          "registrations": 114,
+          "verified_visitors": 0,
+          "spend": 9445,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C06",
+          "campaign": "Organic Search",
+          "identified": 119,
+          "registrations": 79,
+          "verified_visitors": 0,
+          "spend": 7336,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C07",
+          "campaign": "Community Groups",
+          "identified": 85,
+          "registrations": 56,
+          "verified_visitors": 0,
+          "spend": 6000,
+          "cpa": null,
+          "show_rate": null
+        }
+      ]
+    },
+    {
+      "date": "2025-03-15",
+      "identified_external": 1134,
+      "registered_external": 807,
+      "confirmed_external": 742,
+      "verified_external": 0,
+      "registered_visitors": 0,
+      "walkins": 0,
+      "verified_external_admission_events": 0,
+      "net_spend": 128874,
+      "reported_reach": 288128,
+      "strict_show_rate": null,
+      "cpa": null,
+      "target": {
+        "target_version": "Attendee revised plan",
+        "identified_external_people_goal": 1900,
+        "registration_goal": 1450,
+        "unique_external_visitors_goal": 1100,
+        "marketing_budget_inr": 205000
+      },
+      "channels": [
+        {
+          "campaign_id": "C01",
+          "campaign": "Campus Ambassadors",
+          "identified": 210,
+          "registrations": 159,
+          "verified_visitors": 0,
+          "spend": 25456,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C02",
+          "campaign": "Paid Social",
+          "identified": 234,
+          "registrations": 160,
+          "verified_visitors": 0,
+          "spend": 40600,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C03",
+          "campaign": "Creator Partners",
+          "identified": 131,
+          "registrations": 72,
+          "verified_visitors": 0,
+          "spend": 19445,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C04",
+          "campaign": "College Partnerships",
+          "identified": 201,
+          "registrations": 161,
+          "verified_visitors": 0,
+          "spend": 19092,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C05",
+          "campaign": "Student Referrals",
+          "identified": 144,
+          "registrations": 117,
+          "verified_visitors": 0,
+          "spend": 9445,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C06",
+          "campaign": "Organic Search",
+          "identified": 122,
+          "registrations": 81,
+          "verified_visitors": 0,
+          "spend": 7336,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C07",
+          "campaign": "Community Groups",
+          "identified": 92,
+          "registrations": 57,
+          "verified_visitors": 0,
+          "spend": 7500,
+          "cpa": null,
+          "show_rate": null
+        }
+      ]
+    },
+    {
+      "date": "2025-04-11",
+      "identified_external": 1850,
+      "registered_external": 1390,
+      "confirmed_external": 1308,
+      "verified_external": 0,
+      "registered_visitors": 0,
+      "walkins": 0,
+      "verified_external_admission_events": 0,
+      "net_spend": 198000,
+      "reported_reach": 471995,
+      "strict_show_rate": null,
+      "cpa": null,
+      "target": {
+        "target_version": "Attendee revised plan",
+        "identified_external_people_goal": 1900,
+        "registration_goal": 1450,
+        "unique_external_visitors_goal": 1100,
+        "marketing_budget_inr": 205000
+      },
+      "channels": [
+        {
+          "campaign_id": "C01",
+          "campaign": "Campus Ambassadors",
+          "identified": 330,
+          "registrations": 256,
+          "verified_visitors": 0,
+          "spend": 35000,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C02",
+          "campaign": "Paid Social",
+          "identified": 370,
+          "registrations": 261,
+          "verified_visitors": 0,
+          "spend": 58000,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C03",
+          "campaign": "Creator Partners",
+          "identified": 230,
+          "registrations": 143,
+          "verified_visitors": 0,
+          "spend": 35000,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C04",
+          "campaign": "College Partnerships",
+          "identified": 310,
+          "registrations": 262,
+          "verified_visitors": 0,
+          "spend": 30000,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C05",
+          "campaign": "Student Referrals",
+          "identified": 250,
+          "registrations": 215,
+          "verified_visitors": 0,
+          "spend": 17000,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C06",
+          "campaign": "Organic Search",
+          "identified": 180,
+          "registrations": 123,
+          "verified_visitors": 0,
+          "spend": 11000,
+          "cpa": null,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C07",
+          "campaign": "Community Groups",
+          "identified": 180,
+          "registrations": 130,
+          "verified_visitors": 0,
+          "spend": 12000,
+          "cpa": null,
+          "show_rate": null
+        }
+      ]
+    },
+    {
+      "date": "2025-04-12",
+      "identified_external": 1872,
+      "registered_external": 1390,
+      "confirmed_external": 1308,
+      "verified_external": 526,
+      "registered_visitors": 504,
+      "walkins": 22,
+      "verified_external_admission_events": 683,
+      "net_spend": 198000,
+      "reported_reach": 471995,
+      "strict_show_rate": null,
+      "cpa": 376.4259,
+      "target": {
+        "target_version": "Attendee revised plan",
+        "identified_external_people_goal": 1900,
+        "registration_goal": 1450,
+        "unique_external_visitors_goal": 1100,
+        "marketing_budget_inr": 205000
+      },
+      "channels": [
+        {
+          "campaign_id": "C01",
+          "campaign": "Campus Ambassadors",
+          "identified": 330,
+          "registrations": 256,
+          "verified_visitors": 101,
+          "spend": 35000,
+          "cpa": 346.5347,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C02",
+          "campaign": "Paid Social",
+          "identified": 370,
+          "registrations": 261,
+          "verified_visitors": 89,
+          "spend": 58000,
+          "cpa": 651.6854,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C03",
+          "campaign": "Creator Partners",
+          "identified": 230,
+          "registrations": 143,
+          "verified_visitors": 44,
+          "spend": 35000,
+          "cpa": 795.4545,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C04",
+          "campaign": "College Partnerships",
+          "identified": 310,
+          "registrations": 262,
+          "verified_visitors": 98,
+          "spend": 30000,
+          "cpa": 306.1224,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C05",
+          "campaign": "Student Referrals",
+          "identified": 250,
+          "registrations": 215,
+          "verified_visitors": 92,
+          "spend": 17000,
+          "cpa": 184.7826,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C06",
+          "campaign": "Organic Search",
+          "identified": 180,
+          "registrations": 123,
+          "verified_visitors": 39,
+          "spend": 11000,
+          "cpa": 282.0513,
+          "show_rate": null
+        },
+        {
+          "campaign_id": "C07",
+          "campaign": "Community Groups",
+          "identified": 180,
+          "registrations": 130,
+          "verified_visitors": 41,
+          "spend": 12000,
+          "cpa": 292.6829,
+          "show_rate": null
+        }
+      ]
+    },
+    {
+      "date": "2025-04-13",
+      "identified_external": 1895,
+      "registered_external": 1390,
+      "confirmed_external": 1308,
+      "verified_external": 1076,
+      "registered_visitors": 1031,
+      "walkins": 45,
+      "verified_external_admission_events": 1462,
+      "net_spend": 198000,
+      "reported_reach": 471995,
+      "strict_show_rate": 0.741727,
+      "cpa": 184.0149,
+      "target": {
+        "target_version": "Attendee revised plan",
+        "identified_external_people_goal": 1900,
+        "registration_goal": 1450,
+        "unique_external_visitors_goal": 1100,
+        "marketing_budget_inr": 205000
+      },
+      "channels": [
+        {
+          "campaign_id": "C01",
+          "campaign": "Campus Ambassadors",
+          "identified": 330,
+          "registrations": 256,
+          "verified_visitors": 188,
+          "spend": 35000,
+          "cpa": 186.1702,
+          "show_rate": 0.734375
+        },
+        {
+          "campaign_id": "C02",
+          "campaign": "Paid Social",
+          "identified": 370,
+          "registrations": 261,
+          "verified_visitors": 168,
+          "spend": 58000,
+          "cpa": 345.2381,
+          "show_rate": 0.643678
+        },
+        {
+          "campaign_id": "C03",
+          "campaign": "Creator Partners",
+          "identified": 230,
+          "registrations": 143,
+          "verified_visitors": 89,
+          "spend": 35000,
+          "cpa": 393.2584,
+          "show_rate": 0.622378
+        },
+        {
+          "campaign_id": "C04",
+          "campaign": "College Partnerships",
+          "identified": 310,
+          "registrations": 262,
+          "verified_visitors": 228,
+          "spend": 30000,
+          "cpa": 131.5789,
+          "show_rate": 0.870229
+        },
+        {
+          "campaign_id": "C05",
+          "campaign": "Student Referrals",
+          "identified": 250,
+          "registrations": 215,
+          "verified_visitors": 183,
+          "spend": 17000,
+          "cpa": 92.8962,
+          "show_rate": 0.851163
+        },
+        {
+          "campaign_id": "C06",
+          "campaign": "Organic Search",
+          "identified": 180,
+          "registrations": 123,
+          "verified_visitors": 82,
+          "spend": 11000,
+          "cpa": 134.1463,
+          "show_rate": 0.666667
+        },
+        {
+          "campaign_id": "C07",
+          "campaign": "Community Groups",
+          "identified": 180,
+          "registrations": 130,
+          "verified_visitors": 93,
+          "spend": 12000,
+          "cpa": 129.0323,
+          "show_rate": 0.715385
+        }
+      ]
+    },
+    {
+      "date": "2025-04-20",
+      "identified_external": 1895,
+      "registered_external": 1390,
+      "confirmed_external": 1308,
+      "verified_external": 1076,
+      "registered_visitors": 1031,
+      "walkins": 45,
+      "verified_external_admission_events": 1462,
+      "net_spend": 197000,
+      "reported_reach": 471995,
+      "strict_show_rate": 0.741727,
+      "cpa": 183.0855,
+      "target": {
+        "target_version": "Attendee revised plan",
+        "identified_external_people_goal": 1900,
+        "registration_goal": 1450,
+        "unique_external_visitors_goal": 1100,
+        "marketing_budget_inr": 205000
+      },
+      "channels": [
+        {
+          "campaign_id": "C01",
+          "campaign": "Campus Ambassadors",
+          "identified": 330,
+          "registrations": 256,
+          "verified_visitors": 188,
+          "spend": 35000,
+          "cpa": 186.1702,
+          "show_rate": 0.734375
+        },
+        {
+          "campaign_id": "C02",
+          "campaign": "Paid Social",
+          "identified": 370,
+          "registrations": 261,
+          "verified_visitors": 168,
+          "spend": 58000,
+          "cpa": 345.2381,
+          "show_rate": 0.643678
+        },
+        {
+          "campaign_id": "C03",
+          "campaign": "Creator Partners",
+          "identified": 230,
+          "registrations": 143,
+          "verified_visitors": 89,
+          "spend": 34000,
+          "cpa": 382.0225,
+          "show_rate": 0.622378
+        },
+        {
+          "campaign_id": "C04",
+          "campaign": "College Partnerships",
+          "identified": 310,
+          "registrations": 262,
+          "verified_visitors": 228,
+          "spend": 30000,
+          "cpa": 131.5789,
+          "show_rate": 0.870229
+        },
+        {
+          "campaign_id": "C05",
+          "campaign": "Student Referrals",
+          "identified": 250,
+          "registrations": 215,
+          "verified_visitors": 183,
+          "spend": 17000,
+          "cpa": 92.8962,
+          "show_rate": 0.851163
+        },
+        {
+          "campaign_id": "C06",
+          "campaign": "Organic Search",
+          "identified": 180,
+          "registrations": 123,
+          "verified_visitors": 82,
+          "spend": 11000,
+          "cpa": 134.1463,
+          "show_rate": 0.666667
+        },
+        {
+          "campaign_id": "C07",
+          "campaign": "Community Groups",
+          "identified": 180,
+          "registrations": 130,
+          "verified_visitors": 93,
+          "spend": 12000,
+          "cpa": 129.0323,
+          "show_rate": 0.715385
+        }
+      ]
+    }
+  ]
+}

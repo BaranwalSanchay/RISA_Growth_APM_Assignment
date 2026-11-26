@@ -11,3 +11,5 @@ Use stable IDs, latest eligible state, external verified admission and distinct 
 Deliver implemented changes, validation evidence, and unresolved blockers. Use the numbered prompt for the corresponding build phase when applicable.
 
 V2: also read `specs/07-adaptive-data.md`, `PLANS.md` and `evals/adaptive-evals.json`. Apply the updated phase sequence and relevant specialized V2 skills; preserve original invariants.
+
+Dashboard expansion: register definitions and evidence fields in `server/metric-registry.ts` and implement calculations in the shared snapshot. Verify the original workbook and each full attendee workbook under the same scope.

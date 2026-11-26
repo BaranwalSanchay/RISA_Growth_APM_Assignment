@@ -1,6 +1,13 @@
-import { db, mutate, permit, audit, type Dataset, type Identity, type Workspace } from './db.ts'
+import { db, workspace, mutate, permit, audit, type Dataset, type Identity, type Workspace } from './db.ts'
 import { randomUUID } from 'node:crypto'
-import { fail, parseUploadBackground, sha, profileTables, validateMapping, mappedRows, type Mapping, type Tables } from './ingestion.ts'
+import { fail, parseUploadBackground, sha, profileTables, suggestMappings, validateMapping, mappedRows, inspectAttendee, type Mapping, type Tables } from './ingestion.ts'
+
+export function attendeeProfile(tables:Tables) {
+  const detected=inspectAttendee(tables)
+  if(!detected)return null
+  const {report,issues,keys,relationships}=detected
+  return {report,issues,keys,relationships}
+}
 
 export const MAX_UPLOAD = 25 * 1024 * 1024
 export async function upload(session: Identity, incomingName: string, bytes: Buffer,signal?:AbortSignal) {
@@ -17,7 +24,8 @@ export async function upload(session: Identity, incomingName: string, bytes: Buf
   if(signal?.aborted)fail('Upload cancelled',422)
   if (!existing) await db.run('INSERT INTO uploads(workspace,hash,name,bytes,parsed,created) VALUES (?,?,?,?,?,?) ON CONFLICT(workspace,hash) DO NOTHING',
     session.workspace,hash,name,bytes,JSON.stringify(tables),Date.now())
-  return {hash,name:existing?.name ?? name,profile:profileTables(tables)}
+  const profile=profileTables(tables),suggestions=suggestMappings(profile)
+  return {hash,name:existing?.name ?? name,profile,suggestions,attendee:attendeeProfile(tables)}
 }
 export async function readUpload(session: Identity, hash: string) {
   const record = await db.one('SELECT name,bytes,parsed FROM uploads WHERE workspace=? AND hash=?',session.workspace,hash)
@@ -27,10 +35,18 @@ export async function readUpload(session: Identity, hash: string) {
 export async function commitUpload(session: Identity, hash: string, mapping: Mapping, activate: boolean, remapId?: string) {
   permit(session,'growth_lead','data_analyst')
   const raw = await readUpload(session,hash)
-  validateMapping(raw.tables,mapping)
-  const importReport = mappedRows(raw.tables[mapping.table], mapping.key)
+  const attendee=mapping?.grain==='attendee'?attendeeProfile(raw.tables):null
+  if(mapping?.grain==='attendee'){
+    if(!attendee||attendee.issues.length)fail('Attendee workbook does not meet the validated source schema. Review the import profile.',422)
+    mapping={table:'Event',grain:'attendee',fields:{},currency:'INR',timezone:'Asia/Kolkata'}
+  }else validateMapping(raw.tables,mapping)
+  const importReport = attendee?{
+    copies:Object.values(attendee.report).reduce((sum,table)=>sum+table.copies,0),
+    conflicts:Object.values(attendee.report).flatMap(table=>table.quarantined)
+  }:mappedRows(raw.tables[mapping.table],mapping.key)
   return mutate(session,state => {
-    const existing = state.datasets.find(item => !item.fork && item.hash === hash && !remapId)
+    const existing = state.datasets.find(item => !item.fork && item.hash === hash && !remapId &&
+      (item.mapping.grain==='attendee')===(mapping.grain==='attendee'))
     if (existing) {
       if(activate&&existing.archived){
         existing.archived=false
@@ -56,7 +72,7 @@ export async function commitUpload(session: Identity, hash: string, mapping: Map
     if (activate) state.active = dataset.id
     audit(state,session,'dataset.commit',null,{id:dataset.id,hash,version:dataset.version,mappingVersion:dataset.mappingVersion})
     return {dataset, reused:false, report:{copies:importReport.copies,quarantined:importReport.conflicts}}
-  })
+  },{requireUpload:hash})
 }
 export function findDataset(state: Workspace, id: string) {
   const dataset = state.datasets.find(item => item.id === id)
@@ -86,6 +102,37 @@ export function archiveDataset(session:Identity,id:string,archived:boolean,revis
     audit(state,session,archived?'dataset.archive':'dataset.restore',before,{id,archived})
     return {dataset,active:state.active,revision:state.revision}
   })
+}
+export async function deleteDataset(session:Identity,id:string,revision:number){
+  permit(session,'growth_lead','data_analyst')
+  if(['historical','plan'].includes(id))fail('Only uploaded dataset versions and their forks can be deleted',403)
+  const {hash}=findDataset(await workspace(session),id)
+  if(hash==='historical')fail('Only uploaded dataset versions and their forks can be deleted',403)
+  return mutate(session,state=>{
+    if(revision!==state.revision)fail('Workspace changed. Reload before deleting the dataset.',409)
+    const dataset=findDataset(state,id)
+    if(state.datasets.some(row=>row.parent===id))fail('Delete the versions or forks derived from this dataset first, or archive it.',409)
+    state.datasets=state.datasets.filter(row=>row.id!==id)
+    if(state.active===id)state.active='historical'
+    for(const preference of Object.values(state.preferences)){
+      const views=Array.isArray(preference.views)?preference.views.filter(row=>row.dataset!==id):[]
+      const comparisons=Array.isArray(preference.comparisons)?preference.comparisons.filter(row=>row.left!==id&&row.right!==id):[]
+      const hasChartViews=preference.chartViews&&Object.hasOwn(preference.chartViews,id)
+      if(views.length!==(preference.views?.length??0)||comparisons.length!==(preference.comparisons?.length??0)||hasChartViews){
+        preference.views=views
+        preference.comparisons=comparisons
+        if(hasChartViews)delete preference.chartViews[id]
+        preference.revision++
+      }
+    }
+    for(const [owner,rows] of Object.entries(state.chats))state.chats[owner]=rows.filter(row=>row.datasetId!==id)
+    for(const [owner,rows] of Object.entries(state.pins))state.pins[owner]=rows.filter(row=>row.datasetId!==id)
+    for(const titles of Object.values(state.chatTitles??{}))for(const key of Object.keys(titles)){
+      if(key.startsWith(id+':'))delete titles[key]
+    }
+    audit(state,session,'dataset.delete',{id,hash,family:dataset.family,version:dataset.version,mappingVersion:dataset.mappingVersion},null)
+    return {active:state.active,revision:state.revision}
+  },{releaseUpload:state=>state.datasets.some(row=>row.hash===hash)?undefined:hash})
 }
 export function forkDataset(session: Identity,id:string) {
   permit(session,'growth_lead','data_analyst')

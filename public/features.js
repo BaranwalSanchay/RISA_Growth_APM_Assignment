@@ -1,12 +1,14 @@
 
 import {esc,$,number,money,percent,title,dateLabel,option,action,empty,cap,card,field,grid,form,select,simpleTable,lineChart,bars,dataAlt,waterfall,icon} from './ui.js'
-import {budgetCard,methodLabels} from './views.js'
+import {budgetCard,efficiency,risks,methodLabels} from './views.js'
+import {chartActions} from './dashboard.js'
 const roles=['growth_lead','campaign_manager','data_analyst','finance_manager','operations_lead']
 const taskStatuses=['todo','doing','done']
 const campaignStatuses=['draft','planned','active','paused','complete']
 const opts=(values,selected)=>values.map(value=>option(value,title(value),selected)).join('')
 const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10)
 const editable=state=>state.data?.kind==='plan'
+const uploaded=data=>data.attendee||data.kind==='upload'
 const campaigns=state=>state.plan?.campaigns.filter(row=>!row.archived)??[]
 const tasks=state=>state.plan?.tasks.filter(row=>!row.archived)??[]
 const campaignOptions=(state,selected='',placeholder='Choose campaign')=>option('',placeholder,selected)+campaigns(state).map(row=>option(row.id,row.title,selected)).join('')
@@ -17,7 +19,8 @@ function dialogFields(kind,row,state){
   if(kind==='task')return grid(field('title','Task title',row.title,'text','required maxlength="160"')+select('owner','Owner',opts(roles,row.owner??'operations_lead'))+field('due','Due date (IST)',row.due??today(),'date','required')+select('status','Status',opts(taskStatuses,row.status??'todo'))+select('priority','Priority',opts(['low','normal','high'],row.priority??'normal'))+select('campaign','Campaign',campaignOptions(state,row.campaign,'Unlinked'))+select('dependency','Depends on',option('','None',row.dependency)+tasks(state).filter(item=>item.id!==row.id).map(item=>option(item.id,item.title,row.dependency)).join(''))+field('kpi','Acceptance KPI',row.kpi,'text','maxlength="200"'))+
     '<label class="field">Description<textarea name="description" rows="3" maxlength="1000">'+esc(row.description)+'</textarea></label>'
   if(kind==='campaign')return grid(field('title','Campaign name',row.title,'text','required maxlength="160"')+field('channel','Channel',row.channel,'text','required maxlength="80"')+select('owner','Owner',opts(roles,row.owner??'campaign_manager'))+select('status','Status',opts(campaignStatuses,row.status??'planned'))+field('start','Start date',row.start,'date')+field('end','End date',row.end,'date')+
-    numericField('budget','Allocation (INR)',row.budget??0,'required min="0"')+numericField('committed','Commitments (INR)',row.committed??0,'required min="0"')+numericField('min','Minimum allocation',row.min??0,'min="0"')+numericField('max','Maximum allocation',row.max??state.plan.cap,'min="0"')+numericField('base','Base contribution',row.base??0,'min="0"')+numericField('stretch','Stretch contribution',row.stretch??0,'min="0"'))+field('strategy','Objective',row.strategy,'text','maxlength="350"')
+    numericField('budget','Allocation (INR)',row.budget??0,'required min="0"')+numericField('committed','Commitments (INR)',row.committed??0,'required min="0"')+numericField('min','Minimum allocation',row.min??0,'min="0"')+numericField('max','Maximum allocation',row.max??state.plan.cap,'min="0"')+numericField('base','Base contribution',row.base??0,'min="0"')+numericField('stretch','Stretch contribution',row.stretch??0,'min="0"')+
+    numericField('visitorTarget','Reported visitor target',row.visitorTarget,'min="0"'))+field('strategy','Objective',row.strategy,'text','maxlength="350"')
   if(kind==='ledger')return grid(select('campaign','Campaign',campaignOptions(state))+numericField('amount','Posted amount in INR',row.amount,'required')+field('date','Posting date',today(),'date','required')+field('note','Ledger description','','text','required maxlength="200"'))
   if(kind==='observation')return grid(select('campaign','Campaign',campaignOptions(state))+field('date','Observation date',today(),'date','required')+numericField('registrations','Reported registrations',0,'required min="0"')+numericField('visitors','Reported visitors',0,'required min="0"'))
   if(kind==='goal'){
@@ -83,7 +86,7 @@ function financePanel(state){
       buttons(permitted(state,'growth_lead','operations_lead'),action('edit','Set goal','goal')))
 }
 export function featureView(page,state,h){
-  if(['campaigns','tasks','budget','experiments'].includes(page)&&editable(state)&&!state.plan&&!state.loadingPlan){
+  if(['campaigns','tasks','budget','forecast','experiments'].includes(page)&&editable(state)&&!state.plan&&!state.loadingPlan){
     state.loadingPlan=true
     planLoad(state,h,true).catch(error=>h.notify(error.message)).finally(()=>state.loadingPlan=false)
   }
@@ -91,14 +94,19 @@ export function featureView(page,state,h){
   if(page==='tasks')return executionPanel(state)
   if(page==='budget'){
     const data=state.data
-    const spend=data.kind==='upload'?card('Spend trend','Confirmed reporting periods',lineChart(data.series,[['spend','Net spend','actual',value=>money(value,data.currency)]])):card('Net spend bridge','Cumulative posted spend with debits and credits.',waterfall(data.series,data.currency))
-    return budgetCard(data,4)+forecastPanel(state)+spend+financePanel(state)
+    const controls=chartActions('finance_bridge',state)
+    const bridge=data.charts.finance_bridge.rows.map(row=>({day:row.label,change:row.values[0],spend:row.values[1]}))
+    const spend=data.kind==='upload'?card('Spend trend','Confirmed reporting periods',lineChart(data.series,[['spend','Net spend','actual',value=>money(value,data.currency)]])+controls):card('Net spend bridge','Cumulative posted spend with debits and credits.',waterfall(bridge,data.currency)+controls)
+    return budgetCard(data,4)+spend+financePanel(state)+optimizationPanel(state)
   }
+  if(page==='forecast')return forecastPanel(state)
+  if(page==='experiments'&&uploaded(state.data))return risks(state.data,6)+efficiency(state.data,6)+
+    card('Experiment results','',empty('Experiment results are unavailable for this dataset. Open Growth plan to review its separate experiments.'))
   if(page==='experiments')return experimentPanel(state)
   return ''
 }
 export function widgetView(key,state,h){
-  if(key==='forecast')return card('Forecast scenarios','Assess projected attendance under an explicit capacity.',action('page','Open Forecast','budget'),4)
+  if(key==='forecast')return card('Forecast scenarios','Assess projected attendance under an explicit capacity.',action('page','Open Forecast','forecast'),4)
   if(key==='experiments')return card('Experiments','Review the role’s treatment, control and gate evidence.',action('page','Open Experiments','experiments'),4)
   return card('Execution','Review assigned and overdue work.',action('page','Open Execution','tasks'),4)
 }
@@ -185,38 +193,48 @@ function forecastPanel(state){
   const method=state.method??'funnel', preset=state.preset??'base'
   const configured=state.plan?.defaults??state.boot.strategy?.scenarios??{}
   const scenarios={downside:{registrations:3000,reach:700000,goal:2400,rate:.68},...Object.fromEntries(Object.entries(configured).map(([key,row])=>[key,{registrations:row.registrations,reach:row.reach,goal:row.visitors,rate:row.visitors/row.registrations}]))}
-  const defaults=scenarios[preset], result=state.forecast
+  const observed=state.data.values
+  const isUpload=uploaded(state.data)
+  const defaults=isUpload?{registrations:observed.registered_people??observed.reported_registrations??'',reach:observed.reported_reach??'',goal:observed.visitor_goal??'',rate:observed.strict_showup_rate??''}:scenarios[preset]
+  const result=state.forecast
   const value=(key,fallback)=>scenarioValue(state,'forecast',key,fallback)
   const numeric=(name,label,fallback,attributes)=>numericField(name,label,value(name,fallback),attributes)
   const rateField=(name,label,fallback)=>numeric(name,label,fallback,'min="0" max="1" step="any" required')
   const dayField=(name,label)=>field(name,label,value(name),'date','required')
   let inputs=numeric('registrations','Projected registrations',defaults.registrations,'required min="0"')
-  if(method==='funnel')inputs+=select('useReach','Registration input',option('no','Direct registration count',value('useReach','no'))+option('yes','Reported reach proxy',value('useReach','no')))+numeric('reach','Reported reach proxy',defaults.reach,'min="0"')+numeric('yield','Registration yield per reported reach',defaults.registrations/defaults.reach,'min="0" max="1" step="any"')
+  if(method==='funnel')inputs+=select('useReach','Registration input',option('no','Direct registration count',value('useReach','no'))+option('yes','Reported reach proxy',value('useReach','no')))+numeric('reach','Reported reach proxy',defaults.reach,'min="0"')+numeric('yield','Registration yield per reported reach',!isUpload&&defaults.reach?defaults.registrations/defaults.reach:'','min="0" max="1" step="any"')
   if(method==='top_down')inputs=numeric('audience','Addressable unique audience','','required min="0"')+rateField('coverage','Eligible coverage (0–1)','')+rateField('conversion','Registration conversion (0–1)','')
   if(method==='run_rate')inputs=numeric('cumulative','Cumulative actual registrations','','required min="0"')+numeric('observed','Registrations in trailing window','','required min="0"')+numeric('elapsed','Complete observed days','','required min="1"')+numeric('remaining','Remaining eligible days','','required min="0"')+dayField('windowStart','Observed window starts')+dayField('windowEnd','Observed window ends')+dayField('eventClose','Event closes')
   if(method==='bottom_up')inputs+=numeric('cohortA','Acquisition cohort A','','required min="0"')+numeric('cohortB','Acquisition cohort B','','required min="0"')+numeric('overlap','Duplicates to remove',0,'min="0"')+numeric('recovery','Incremental show-up recovery',0,'min="0"')
   if(method!=='historical')inputs+=rateField('showRate','Expected registered show-up (0–1)',defaults.rate)
-  const contextFields=numeric('walkIns','Distinct expected walk-ins',0,'min="0"')+numeric('capacity','Capacity',state.plan?.capacity??state.boot.strategy?.capacity_provisional??4000,'required min="1"')+numeric('goal','Visitor goal',defaults.goal,'min="0"')+numeric('projectedSpend','Projected spend (INR)','','min="0"')
+  const contextFields=numeric('walkIns','Distinct expected walk-ins',0,'min="0"')+numeric('capacity','Capacity assumption',isUpload?'':state.plan?.capacity??state.boot.strategy?.capacity_provisional??4000,'required min="1"')+numeric('goal','Visitor goal',defaults.goal,'min="0"')+numeric('projectedSpend','Projected spend'+(state.data.currency?' ('+state.data.currency+')':''),'','min="0"')
   const forecastFormMarkup=form('forecast','<input type="hidden" name="method" value="'+esc(method)+'">'+grid(inputs+contextFields),'Calculate projection')
-  const controls='<div class="row" style="margin-bottom:12px"><label class="row">Method <select data-action-change="method">'+Object.entries(methodLabels).map(([key,label])=>option(key,label,method)).join('')+'</select></label><label class="row">Scenario <select data-action-change="preset">'+opts(Object.keys(scenarios),preset)+'</select></label></div>'
-  const preview=result?card('Projection results',methodLabels[result.method],'<div class="stack">'+simpleTable(['Raw visitors','Feasible capacity','Overflow','Goal gap','Budget feasibility'],[[esc(number(result.raw)),esc(number(result.constrained)),esc(number(result.overflow)),esc(number(result.shortfall)),result.canRun===null?'No spend assumption':result.canRun?'Within cap':'Exceeds cap']],'Forecast projection')+
+  const controls='<div class="row" style="margin-bottom:12px"><label class="row">Method <select data-action-change="method">'+Object.entries(methodLabels).map(([key,label])=>option(key,label,method)).join('')+'</select></label>'+
+    (isUpload?'':'<label class="row">Scenario <select data-action-change="preset">'+opts(Object.keys(scenarios),preset)+'</select></label>')+'</div>'
+  const preview=result?card('Projection results',methodLabels[result.method],'<div class="stack">'+simpleTable(['Raw visitors','Feasible capacity','Overflow','Goal gap','Budget feasibility'],[[esc(number(result.raw)),esc(number(result.constrained)),esc(number(result.overflow)),esc(number(result.shortfall)),result.canRun===null?(result.projectedSpend===null?'No spend assumption':'Budget cap unavailable'):result.canRun?'Within cap':'Exceeds cap']],'Forecast projection')+
     (result.sensitivity.length?lineChart(result.sensitivity.map(row=>({day:row.rate,visitors:row.visitors})),[['visitors','Projected visitors','forecast']],{xLabel:'Assumed show-up rate',formatX:percent}):'')+
     result.assumptions.map(row=>'<p class="notice">'+esc(row)+'</p>').join('')+
-    (editable(state)&&permitted(state,'growth_lead','data_analyst','operations_lead')?form('save-scenario',field('name','Scenario name',scenarioValue(state,'save-scenario','name',title(preset)+' projection'),'text','required maxlength="160"'),'Save scenario'):'')+'</div>',12).replace('<section ','<section data-forecast-result '):''
+    (editable(state)&&permitted(state,'growth_lead','data_analyst','operations_lead')?form('save-scenario',field('name','Scenario name',scenarioValue(state,'save-scenario','name',title(preset)+' projection'),'text','required maxlength="160"')+
+      (result.horizon?'':field('validationClose','Event close for accuracy evaluation (optional)',scenarioValue(state,'save-scenario','validationClose'),'date')),'Save scenario'):'')+'</div>',12).replace('<section ','<section data-forecast-result '):''
   const saved=state.plan?.scenarios??[]
+  const outcomeForms=editable(state)&&permitted(state,'growth_lead','data_analyst','operations_lead')?saved.filter(row=>row.eventClose&&row.eventClose<today()).map(row=>
+    '<details class="data-alt"><summary>Record final attendance for '+esc(row.name)+'</summary>'+
+    form('scenario-outcome','<input type="hidden" name="id" value="'+esc(row.id)+'">'+numericField('actual','Final unique event visitors',row.outcome?.actual,'required min="0"')+
+      '<label class="row"><input type="checkbox" name="comparable" required> Finalized unique visitors use the same event scope as the forecast.</label>','Record outcome')+'</details>').join(''):''
   return card('Forecast builder','Estimate attendance with an explicit method, budget and capacity.',controls+forecastFormMarkup,8,resetTile('forecast','Reset forecast inputs'))+preview+
-    (saved.length?card('Compare saved scenarios','Projected scenarios and their assumptions',simpleTable(['Scenario','Method','Registrations','Raw visitors','Constrained','Goal gap'],saved.map(row=>[esc(row.name),esc(methodLabels[row.result.method]),esc(number(row.result.registrations)),esc(number(row.result.raw)),esc(number(row.result.constrained)),esc(number(row.result.shortfall))]),'Saved scenarios')):'')+
-    optimizationPanel(state)
+    (saved.length?card('Compare saved scenarios','Projected scenarios and comparable finalized outcomes',simpleTable(['Scenario','Method','Registrations','Raw visitors','Constrained','Goal gap','Final visitors'],saved.map(row=>[esc(row.name),esc(methodLabels[row.result.method]),esc(number(row.result.registrations)),esc(number(row.result.raw)),esc(number(row.result.constrained)),esc(number(row.result.shortfall)),esc(number(row.outcome?.actual))]),'Saved scenarios')+outcomeForms):'')
 }
 function optimizationPanel(state){
   const data=state.data,currency=data.currency??'INR'
   const baseOptions=data.comparisonChannels.filter(row=>row.cpa>0)
   const pick=(preferred,index)=>baseOptions.some(row=>row.id===preferred)?preferred:baseOptions[index]?.id
-  const from=pick('C02',0)
-  const to=pick('C04',baseOptions[0]?.id===from?1:0)
+  const isUpload=uploaded(data)
+  const byCost=isUpload?baseOptions.toSorted((a,b)=>a.cpa-b.cpa):[]
+  const from=isUpload?byCost.at(-1)?.id:pick('C02',0)
+  const to=isUpload?byCost[0]?.id:pick('C04',baseOptions[0]?.id===from?1:0)
   const channelOptions=selected=>baseOptions.map(row=>option(row.id,row.name,selected)).join('')
-  const cap=state.plan?.cap??data.values.budget_inr??state.boot.strategy?.budget_cap??300000
-  const capacity=state.plan?.capacity??data.values.capacity??state.boot.strategy?.capacity_provisional??4000
+  const cap=isUpload?data.values.budget_inr??'':state.plan?.cap??data.values.budget_inr??state.boot.strategy?.budget_cap??300000
+  const capacity=isUpload?'':state.plan?.capacity??data.values.capacity??state.boot.strategy?.capacity_provisional??4000
   const entered=(name,key,fallback)=>scenarioValue(state,name,key,fallback)
   const pairValue=(key,fallback)=>entered('optimize',key,fallback)
   const solverValue=(key,fallback)=>entered('solve-allocation',key,fallback)
@@ -258,7 +276,11 @@ function experimentEdit(row){
     select('assignment','Assignment',opts(['observational','randomized'],record.assignment??'observational'))+
     numericField('controlEligible','Control eligible',record.control?.eligible,'min="1"')+numericField('controlConverted','Control conversions',record.control?.converted,'min="0"')+
     numericField('treatmentEligible','Treatment eligible',record.treatment?.eligible,'min="1"')+numericField('treatmentConverted','Treatment conversions',record.treatment?.converted,'min="0"')+
-    select('mature','Observation window complete',opts(['no','yes'],record.mature?'yes':'no'))+select('hardStop','Hard guardrail breached',opts(['no','yes'],record.hardStop?'yes':'no'))+
+    select('outcome','Arm outcome',option('other','Other observed conversion',record.outcome??'other')+option('verified_visitors','Verified unique visitors',record.outcome))+
+    numericField('controlCost','Control arm cost (INR)',record.controlCost,'min="0" step="any"')+numericField('treatmentCost','Treatment arm cost (INR)',record.treatmentCost,'min="0" step="any"')+
+    select('mature','Observation window complete',opts(['no','yes'],record.mature?'yes':'no'))+
+    select('independent','Participants independently randomized',opts(['no','yes'],record.independent?'yes':'no'))+
+    select('hardStop','Hard guardrail breached',opts(['no','yes'],record.hardStop?'yes':'no'))+
     (row.id==='B4'?select('supervision','Supervision confirmed',option('','Unknown',(record.supervision==null?'':null))+opts(['no','yes'],record.supervision==null?'':record.supervision?'yes':'no')):'')
   const specific={B1:['eligible','rate','cpa'],B3:['weeks','regsPerClub'],B4:['eligible','acceptance','consent'],B5:['eligible','cpa']}[row.id]??[]
   return form('experiment','<input type="hidden" name="id" value="'+esc(row.id)+'">'+grid(inputs+specific.map(key=>numericField(key,title(key),record[key],'min="0" step="any"')).join('')+
@@ -285,7 +307,12 @@ async function forecastAction(name,value,button,state,h){
     return true
   }
   if(name==='method'||name==='preset'){state[name]=value;state.forecast=null;h.render();return true}
-  if(name==='load-experiments'){state.experiments=await h.api('experiments');h.render();return true}
+  if(name==='load-experiments'){
+    const dataset=state.data.datasetId
+    const experiments=await h.api('experiments')
+    if(state.data?.datasetId===dataset){state.experiments=experiments;h.render()}
+    return true
+  }
   if(name==='experiment-edit'){
     const row=state.experiments.find(row=>row.id===value)
     h.showModal('Edit '+row.name,experimentEdit(row));return true
@@ -296,14 +323,18 @@ async function forecastForm(name,values,node,state,h){
   if(name==='forecast'){
     const drafts=scenarioDrafts(state),key=scenarioFormKey(name,state),scope=state.scope
     drafts[key]=values
-    const result=await h.api('forecast',{data:{inputs:values,scope}})
+    const result=await h.api('forecast',{data:{inputs:values,scope,datasetId:state.data.datasetId}})
     if(scenarioDrafts(state)!==drafts||scenarioFormKey(name,state)!==key||scope!==state.scope||drafts[key]!==values)return true
     state.forecast=result
     state.forecastInputs=values;h.render();return true
   }
   if(name==='save-scenario'){
-    await h.api('scenario',{data:{name:values.name,inputs:state.forecastInputs,scope:state.scope,revision:state.data.revision}})
+    await h.api('scenario',{data:{name:values.name,inputs:{...state.forecastInputs,validationClose:values.validationClose},scope:state.scope,revision:state.data.revision}})
     await planLoad(state,h);await h.refresh(true);h.notify('Scenario saved');return true
+  }
+  if(name==='scenario-outcome'){
+    await h.api('scenario/outcome',{data:{id:values.id,actual:values.actual,comparable:values.comparable==='on',revision:state.data.revision}})
+    await planLoad(state,h);await h.refresh(true);h.notify('Forecast outcome recorded');return true
   }
   if(name==='optimize'||name==='solve-allocation'){
     const drafts=scenarioDrafts(state),scope=state.scope,datasetId=state.data.datasetId
@@ -334,58 +365,188 @@ function staleMessage(row,state){
   const data=state.data
   return row.datasetId!==data.datasetId||row.revision!==data.revision||['asOf','from','campaign'].some(key=>(row.scope?.[key]??'')!==(data.scope[key]??''))
 }
-export function chatMarkup(state){
-  const d=state.data, available=state.boot.ai
-  const mode=state.chatMode??state.prefs?.mode??'auto', method=state.chatMethod??state.prefs?.method??'funnel'
-  const messages=state.messages.map(row=>'<article class="card message '+esc(row.role)+'"><div class="message-meta row"><strong>'+(row.role==='user'?'You':'Growth Copilot')+'</strong>'+(row.role==='assistant'?cap(title(row.mode))+(row.method?cap(methodLabels[row.method],'gray'):'')+(d&&staleMessage(row,state)?cap('Earlier context','warn'):cap('Current scope','teal')):'')+'</div><p>'+esc(row.text)+'</p>'+
+const providerNames={gemini:'Gemini',openai:'OpenAI',groq:'Groq',mistral:'Mistral',openrouter:'OpenRouter',cloudflare:'Cloudflare Workers AI'}
+function replyDetails(row){
+  return [row.mode?title(row.mode):'',methodLabels[row.method],providerNames[row.provider]??row.provider,row.model].filter(Boolean).join(' · ')
+}
+function chatMessage(row,state){
+  const assistant=row.role==='assistant'
+  const pinned=state.chatPins?.some(pin=>pin.id===row.id)
+  return '<article class="message '+(assistant?'assistant':'user')+'"'+(row.pending?' data-sending':row.id?' data-message-id="'+esc(row.id)+'"':'')+'><div class="message-meta row"><strong>'+(assistant?'Growth Copilot':'You')+'</strong>'+(assistant&&state.data&&staleMessage(row,state)?cap('Earlier context','warn'):'')+'</div><p class="message-text">'+esc(row.text)+'</p>'+
     (row.evidence??[]).map(messageEvidence).join('')+(row.charts??[]).map(chart=>{
-      const catalog=row.datasetId===state.data?.datasetId?state.data.campaignOptions:[]
+      const catalog=(row.datasetId===state.data?.datasetId?state.data.campaignOptions:[])??[]
       const rows=chart.rows.map(mark=>({...mark,id:catalog.find(item=>item.name===mark.name)?.id??mark.name}))
       return '<div class="stack"><h3>'+esc(chart.label)+' · '+esc(title(chart.y))+'</h3>'+bars(rows,number,'','',catalog)+'</div>'
     }).join('')+
-    (row.proposal?proposalCard(row.proposal,state):'')+(row.role==='assistant'?action('pin-message','Pin insight',row.id,'quiet'):'')+'</article>').join('')
+    (row.proposal?proposalCard(row.proposal,state):'')+(assistant?'<div class="chat-message-actions">'+
+      '<button type="button" class="quiet" data-action="'+(pinned?'unpin-message':'pin-message')+'" data-value="'+esc(row.id)+'" title="'+(pinned?'Remove this pinned answer':'Keep this answer at the top of the conversation and in Profile &amp; Settings')+'" aria-describedby="chat-pin-help">'+icon('pin')+(pinned?'Unpin insight':'Pin insight')+'</button>'+
+      '<details class="chat-reply-details"><summary>Reply details</summary><p>'+esc(replyDetails(row))+'</p>'+(row.scope?.asOf?'<p>'+esc(dateLabel(row.scope.asOf))+'</p>':'')+'</details></div>':'')+'</article>'
+}
+function pinnedInsightList(pins){
+  const preview=text=>{
+    const line=text.replace(/\s+/g,' ').trim()
+    if(line.length<=200)return line
+    const wordEnd=line.lastIndexOf(' ',200)
+    return line.slice(0,wordEnd>150?wordEnd:200).trimEnd()+'…'
+  }
+  return '<details class="chat-pins"><summary>'+icon('pin')+'<span>Pinned insights ('+pins.length+')</span><small>'+esc(preview(pins[0].text))+'</small></summary>'+
+    '<ul role="list" aria-label="Pinned answers" tabindex="0">'+pins.map(pin=>'<li><p class="chat-pin-preview" id="pin-preview-'+esc(pin.id)+'">'+esc(preview(pin.text))+'</p>'+
+      '<div class="chat-pin-actions"><button type="button" class="quiet" data-action="view-pin" data-value="'+esc(pin.id)+'" aria-describedby="pin-preview-'+esc(pin.id)+'">View insight</button>'+
+      '<button type="button" class="quiet" data-action="unpin-message" data-value="'+esc(pin.id)+'" aria-describedby="pin-preview-'+esc(pin.id)+'">Unpin</button></div></li>').join('')+'</ul></details>'
+}
+function conversationMenu(threads,active,busy){
+  const name=label=>'<span class="chat-name"><span class="chat-name-text">'+esc(label)+'</span></span>'
+  const disabled=busy||!threads.length
+  return '<div class="field chat-thread-field"><span id="chat-thread-label">Conversation</span><details class="chat-thread-menu">'+
+    '<summary class="chat-thread-trigger" aria-labelledby="chat-thread-label chat-thread-name" '+(disabled?'aria-disabled="true"':'')+'><span id="chat-thread-name">'+name(active?.label??'New conversation')+'</span></summary>'+
+    (disabled?'':'<ul role="list" aria-label="Saved conversations">'+threads.map(row=>'<li><button type="button" class="chat-thread-choice" data-action="chat-thread" data-value="'+esc(row.id)+'" '+(row.id===active?.id?'aria-current="true"':'')+'>'+name(row.label)+(row.id===active?.id?icon('check'):'')+'</button></li>').join('')+'</ul>')+'</details></div>'
+}
+export function chatMarkup(state){
+  const d=state.data, available=state.boot.ai
+  const mode=state.chatMode??state.prefs?.mode??'auto', method=state.chatMethod??state.prefs?.method??'funnel'
+  const busy=Boolean(state.chatLoading||state.chatPending), composing=available&&d&&!state.chatLoadError
+  const messages=state.messages.map(row=>chatMessage(row,state)).join('')
+  const threads=state.threads??[]
+  const active=threads.find(row=>row.id===state.thread)
+  const pins=state.chatPins??[]
   const suggestions=d?.kind==='historical'?['Compare Paid Social and College Partnerships','Where is the largest funnel loss?','What was guardian consent in the source?']:d?.kind==='plan'?['Summarize current allocations','What evidence do the experiments need?']:['What can this dataset support?','Which aggregate fields are available?']
-  return '<div class="card-header"><div><h2 id="chat-title">Growth Copilot</h2><p>'+esc(d?.name??'Workspace')+' · '+esc(dateLabel(d?.scope.asOf))+'</p></div>'+action('close','Close','','quiet')+'</div>'+
-    '<div class="row"><label class="row">Thread <select data-action-change="chat-thread">'+option(state.thread,state.threads?.find(row=>row.id===state.thread)?.label??'Current thread',state.thread)+(state.threads??[]).filter(row=>row.id!==state.thread).map(row=>option(row.id,row.label)).join('')+'</select></label>'+action('chat-new','New thread')+'</div>'+
-    '<div class="row" style="margin-top:8px"><label class="row">Mode <select data-action-change="chat-mode">'+opts(aiModes,mode)+'</select></label><label class="row">Method <select data-action-change="chat-method">'+Object.entries(methodLabels).map(([key,label])=>option(key,label,method)).join('')+'</select></label></div>'+
-    '<div class="messages stack" role="log" aria-live="polite">'+messages+(state.chatPending?'<p class="notice">Querying the active workspace…</p>':'')+(state.chatError?'<p class="empty error">'+esc(state.chatError)+'</p>':'')+'</div>'+
-    (!available?'<p class="notice">AI unavailable. Configure Gemini or OpenAI on the server. Analytics and scenario tools remain available.</p>':'<div class="stack">'+
-      (!state.messages.length?'<div class="actions">'+suggestions.map(value=>action('suggest',esc(value),value)).join('')+'</div>':'')+
-      form('chat','<label class="field">Ask about this workspace<textarea name="message" maxlength="3000" required placeholder="Ask a question about the current dataset">'+esc(state.chatText??'')+'</textarea></label>',state.chatPending?'Working…':'Send question')+'</div>')
+  return '<header class="chat-header"><div class="card-header"><div class="chat-heading"><span class="chat-mark">'+icon('spark')+'</span><div><h2 id="chat-title">Growth Copilot</h2><p>'+esc(d?.name??'Workspace')+' · '+esc(dateLabel(d?.scope.asOf))+'</p></div></div>'+action('close','Close','','quiet')+'</div>'+
+    '<div class="chat-controls">'+conversationMenu(threads,active,busy)+
+    (active?'<button type="button" class="icon-button" data-action="rename-chat" aria-label="Rename conversation" title="Rename conversation" '+(busy?'disabled':'')+'>'+icon('edit')+'</button>':'')+
+    '<button type="button" data-action="chat-new" '+(busy?'disabled':'')+'>New chat</button></div>'+
+    '<div class="chat-controls"><label class="field"><span id="chat-mode-label">Mode</span><select aria-labelledby="chat-mode-label" data-action-change="chat-mode">'+opts(aiModes,mode)+'</select></label><label class="field"><span id="chat-method-label">Method</span><select aria-labelledby="chat-method-label" data-action-change="chat-method">'+Object.entries(methodLabels).map(([key,label])=>option(key,label,method)).join('')+'</select></label></div>'+
+    '<span id="chat-pin-help" class="visually-hidden">Pinned answers stay at the top of this conversation and appear in Profile &amp; Settings.</span>'+
+    (pins.length?pinnedInsightList(pins):'')+
+    '<div class="chat-feedback" role="status"></div></header>'+
+    '<div class="messages" role="log" aria-label="Conversation messages" tabindex="0">'+messages+
+    (state.chatPending?chatMessage({role:'user',text:state.chatPending,pending:true},state)+'<p class="chat-status chat-typing" role="status"><span class="chat-dots" aria-hidden="true"><i></i><i></i><i></i></span>Copilot is working…</p>':'')+
+    (state.chatLoading?'<p class="chat-status" role="status">Loading conversation…</p>':'')+
+    (state.chatLoadError?'<div class="chat-empty"><p class="error" role="alert">'+esc(state.chatLoadError)+'</p>'+action('load-chat','Retry loading')+'</div>':'')+
+    (!busy&&!state.chatLoadError&&!messages?'<div class="chat-empty"><h3>Start a conversation</h3>'+(composing?'<div class="chat-suggestions">'+suggestions.map(value=>action('suggest',esc(value),value)).join('')+'</div>':'')+'</div>':'')+'</div>'+
+    '<footer class="chat-footer">'+(state.chartContext?'<div class="split notice"><span>Attached chart · '+esc(d?.charts[state.chartContext.key]?.title??'Previous scope')+'</span>'+
+      action('chart-detach','Remove chart','','quiet')+'</div>':'')+(state.chatError?'<p class="notice error" role="alert">'+esc(state.chatError)+'</p>':'')+
+    (!available?'<p class="notice">AI unavailable. Configure an AI provider on the server. Analytics and scenario tools remain available.</p>':composing?
+      '<form class="chat-composer" data-form="chat"><label class="field">'+(messages?'Ask a follow-up':'Ask about this workspace')+'<textarea name="message" rows="2" maxlength="3000" required '+(busy?'readonly ':'')+'placeholder="'+(messages?'Continue this conversation…':'Ask a question about the current dataset…')+'">'+'\n'+esc(state.chatText??'')+'</textarea></label><button class="primary" type="submit" '+(busy?'disabled':'')+'>'+icon('send')+'Send</button></form>':'')+'</footer>'
 }
 async function chatAction(name,value,button,state,h){
   if(name==='load-chat'||name==='chat-thread'||name==='chat-new'){
-    if(name==='chat-thread')state.thread=value
-    if(name==='chat-new')state.thread=crypto.randomUUID()
-    const result=await h.api('chat?thread='+encodeURIComponent(state.thread))
-    state.messages=result.messages;state.threads=result.threads;state.chatError='';h.render();return true
+    if(state.chatPending||state.chatLoading)return true
+    if(name==='chat-thread'){
+      const menu=button.closest('.chat-thread-menu')
+      menu.open=false
+      menu.querySelector('summary').focus({preventScroll:true})
+      if(value===state.thread)return true
+    }
+    if(name!=='load-chat'){
+      state.thread=name==='chat-thread'?value:crypto.randomUUID()
+      state.messages=[];state.chatPins=[];state.chatText='';state.chatError=''
+      h.chatFeedback('')
+    }
+    state.chatLoadError=''
+    if(name==='chat-new'){h.renderChat({latest:true,focus:true});return true}
+    const identity=state.identityRevision
+    state.chatLoading=true
+    h.renderChat()
+    try{
+      const result=await h.api('chat?thread='+encodeURIComponent(state.thread))
+      if(identity===state.identityRevision){state.messages=result.messages;state.threads=result.threads;state.chatPins=result.pins??[]}
+    }catch(error){
+      if(identity===state.identityRevision)state.chatLoadError=error.message
+    }finally{
+      if(identity===state.identityRevision){state.chatLoading=false;h.renderChat({latest:true})}
+    }
+    return true
   }
   if(name==='chat-mode'||name==='chat-method'){
-    state.chatText=h.chat.querySelector('textarea')?.value??''
-    state[name==='chat-mode'?'chatMode':'chatMethod']=value;h.render();return true
+    state[name==='chat-mode'?'chatMode':'chatMethod']=value;return true
   }
   if(name==='suggest'){
     const compose=h.chat.querySelector('textarea')
-    if(compose){compose.value=value;compose.focus()}
+    if(compose){compose.value=value;compose.dispatchEvent(new Event('input',{bubbles:true}));compose.focus()}
     return true
   }
-  if(name==='pin-message'){
-    await h.api('pin',{data:{id:value}});h.notify('Insight pinned');return true
+  if(name==='rename-chat'){
+    const thread=state.threads?.find(row=>row.id===state.thread)
+    if(thread){
+      h.showModal('Rename conversation',form('rename-chat','<input type="hidden" name="thread" value="'+esc(thread.id)+'">'+
+        field('label','Conversation name',thread.label,'text','required maxlength="80"')+'<p role="alert" class="danger"></p>','Save name'))
+      h.modal.querySelector('[name="label"]').select()
+    }
+    return true
+  }
+  if(name==='view-pin'){
+    const pin=state.chatPins.find(row=>row.id===value)
+    if(pin)h.showModal('Pinned insight','<p class="message-text chat-pin-full">'+esc(pin.text)+'</p>'+
+      (pin.evidence??[]).map(messageEvidence).join('')+'<p class="subtext">'+esc(replyDetails(pin))+'</p>')
+    return true
+  }
+  if(name==='pin-message'||name==='unpin-message'){
+    if(state.chatPinRequest)return true
+    const identity=state.identityRevision,thread=state.thread,pinned=name==='pin-message'
+    const request=h.api('pin',{data:{id:value,pinned}})
+    state.chatPinRequest=request
+    button.disabled=true
+    try{
+      const result=await request
+      if(identity===state.identityRevision){
+        if(thread===state.thread)state.chatPins=result.pins
+        if(state.pins)state.pins=[...result.pins.filter(pin=>pinned&&pin.id===value),...state.pins.filter(pin=>pin.id!==value)].slice(0,80)
+        h.render()
+        if(thread===state.thread)h.chatFeedback(pinned?'Pinned to this conversation and saved in Profile & Settings.':'Insight unpinned.')
+      }
+    }catch(error){
+      if(identity===state.identityRevision)h.chatFeedback(error.message)
+    }finally{
+      if(state.chatPinRequest===request)state.chatPinRequest=null
+      button.disabled=false
+    }
+    return true
   }
   return false
 }
 async function chatForm(name,values,node,state,h){
+  if(name==='rename-chat'){
+    const identity=state.identityRevision
+    try{
+      const renamed=await h.api('chat/thread',{data:values})
+      if(identity===state.identityRevision){
+        state.threads=state.threads.map(row=>row.id===renamed.id?renamed:row)
+        if(h.modal.contains(node))h.modal.close()
+        h.renderChat()
+      }
+    }catch(error){node.querySelector('[role="alert"]').textContent=error.message}
+    return true
+  }
   if(name!=='chat')return false
-  if(state.chatPending)return true
+  const message=values.message?.trim()
+  if(!message||state.chatPending||state.chatLoading)return true
   const d=state.data,thread=state.thread,identity=state.identityRevision
-  state.chatPending=true;state.chatError='';state.chatText=values.message;h.render()
+  const chartContext=state.chartContext
+  if(chartContext&&d.charts[chartContext.key]?.id!==chartContext.id){
+    state.chartContext=null
+    state.chatError='The chart context changed. Open Ask AI from the current chart to attach it again.'
+    h.renderChat({focus:true})
+    return true
+  }
+  state.chatPending=message;state.chatError='';state.chatText='';h.chatFeedback('');h.renderChat({latest:true,focus:true})
+  let details=''
   try{
-    await h.api('chat',{data:{message:values.message,mode:state.chatMode??state.prefs?.mode??'auto',method:state.chatMethod??state.prefs?.method??'funnel',thread,dataset:d.datasetId,scope:state.scope}})
-    if(state.thread===thread&&state.identityRevision===identity){
-      const result=await h.api('chat?thread='+encodeURIComponent(thread))
-      state.messages=result.messages;state.threads=result.threads;state.chatText=''
+    const {question,...reply}=await h.api('chat',{data:{message,mode:state.chatMode??state.prefs?.mode??'auto',method:state.chatMethod??state.prefs?.method??'funnel',thread,dataset:d.datasetId,scope:chartContext?.scope??state.scope,chartContext}})
+    if(state.identityRevision===identity){
+      state.chartContext=null
+      state.messages=[...state.messages,question,reply].slice(-30)
+      const threads=state.threads??[]
+      const current=threads.find(row=>row.id===thread)??{id:thread,label:question.text.slice(0,52)}
+      state.threads=[current,...threads.filter(row=>row.id!==thread)].slice(0,30)
+      details=replyDetails(reply)
     }
-  }catch(error){if(state.thread===thread&&state.identityRevision===identity)state.chatError=error.message}
-  finally{state.chatPending=false;h.render();h.chat.querySelector('textarea')?.focus()}
+  }catch(error){
+    if(state.identityRevision===identity){state.chatText=values.message;state.chatError=error.message}
+  }finally{
+    if(state.identityRevision===identity){
+      state.chatPending=null;h.renderChat()
+      if(details)h.chatFeedback('Answered with '+details)
+    }
+  }
   return true
 }

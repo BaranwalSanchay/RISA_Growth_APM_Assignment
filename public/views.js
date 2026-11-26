@@ -1,43 +1,37 @@
 
-import {esc,number,money,percent,title,dateLabel,option,action,empty,cap,card,simpleTable,bars,lineChart,scatter,icon} from './ui.js'
-export const navigation=[['home','Overview'],['funnel','Funnel & Audience'],['campaigns','Campaigns'],['experiments','Experiments & Decisions'],['budget','Budget & Forecast'],['tasks','Execution'],['data','Data Workspace'],['settings','Profile & Settings']]
-const metricTiles=(data,keys)=>{
-  const labels={
-    verified_visitors:['Verified visitors','people','teal'],registered_people:['Registered people','ticket',''],strict_showup_rate:['Registered show-up','trend','purple'],net_spend_inr:['Net marketing spend','budget','warn'],
-    reported_visitors:['Reported visitors','people','teal'],reported_registrations:['Reported registrations','ticket',''],cpa:['Cost per visitor','trend','purple'],
-    plan_allocated:['Allocated budget','budget','warn'],budget_remaining:['Budget remaining','budget','teal'],capacity:['Capacity assumption','people','purple']
-  }
-  return '<div class="kpis span12">'+keys.map(key=>{
-    const [label,glyph,color]=labels[key],values=data.values,value=values[key]
-    const display=key==='strict_showup_rate'?percent(value):key==='cpa'||key.includes('spend')||key.includes('budget')||key==='plan_allocated'?money(value,data.currency):number(value)
-    const detail=key==='verified_visitors'&&values.visitor_goal!=null?number(value)+' of '+number(values.visitor_goal)+' goal':key==='registered_people'&&values.registration_goal!=null?number(value)+' of '+number(values.registration_goal)+' goal':key==='strict_showup_rate'&&value!=null?number(values.registered_visitors)+' of '+number(values.registered_people)+(value!==null?' registered':''):key==='net_spend_inr'&&values.budget_remaining!=null?money(values.budget_remaining,data.currency)+' remaining':value==null?'Unavailable in this scope':data.kind==='plan'?'Simulation workspace':'View metric evidence'
-    return action('evidence','<span>'+esc(label)+'<i class="kpi-icon '+color+'">'+icon(glyph)+'</i></span><strong>'+esc(display)+'</strong><small>'+esc(detail)+'</small>',key,'kpi')
-  }).join('')+'</div>'
-}
-export function chartTrend(data,span=7) {
+import {esc,number,money,percent,title,dateLabel,option,action,empty,cap,card,simpleTable,bars,lineChart,scatter} from './ui.js'
+import {analyticalPages,analyticsChart,chartActions,metricRow} from './dashboard.js'
+export const navigation=Object.entries(analyticalPages).map(([key,entry])=>[key,entry[0]])
+export function chartTrend(data,span=7,app) {
   const series=[['registrations',data.kind==='historical'?'Registered people':'Reported registrations','actual'],['visitors',data.kind==='historical'?'Verified visitors':'Reported visitors','actual']]
   if(data.kind==='historical')series.push(['goal','Visitor goal','target'])
-  return card('Attendance & registration trend',data.kind==='historical'?'Cumulative through each IST cutoff':data.kind==='plan'?'Cumulative simulated observations':'Mapped reporting periods',lineChart(data.series,series),span)
+  return card('Attendance & registration trend',data.kind==='historical'?'Cumulative through weekly and event-day IST cutoffs':data.kind==='plan'?'Cumulative simulated observations':'Mapped reporting periods',lineChart(data.series,series,{dated:true})+(app?chartActions('attendee_trend',app):''),span)
 }
-export function funnel(data,span=5){
+export function funnel(data,span=5,app){
   const body=data.funnel.length?bars(data.funnel)+
     '<div class="notice" style="margin-top:13px">'+esc(number(data.values.walk_ins))+' walk-ins counted separately from the registration cohort.</div>':empty('A verified person funnel requires eligible person IDs, registrations and check-ins.')
-  return card('Attendee funnel','Nested external-person cohort',body,span)
+  return card('Attendee funnel','Nested external-person cohort',body+(app?chartActions('attendee_funnel',app):''),span)
 }
 export function budgetCard(data,span=4) {
   const {net_spend_inr:spend,budget_inr:capValue,budget_remaining:remaining}=data.values
-  if(capValue==null||spend==null)return card('Budget utilization','Net posted spend against cap',empty('A compatible spend and budget definition is required.'),span)
+  if(capValue==null||spend==null)return card('Budget utilization','Net posted spend against cap',
+    (spend==null?'':'<p><strong>'+esc(money(spend,data.currency))+'</strong> net posted spend</p>')+
+    empty('A compatible spend and budget definition is required.'),span)
   const share=capValue?spend/capValue:null
+  if(share===null||share<0||share>1)return card('Budget utilization','Net posted spend against approved cap',
+    '<p><strong>'+esc(percent(share))+'</strong> of cap used</p><div class="split"><small>'+esc(money(spend,data.currency))+
+    ' posted</small><strong>'+esc(money(remaining,data.currency))+' remaining</strong></div>',span)
   return card('Budget utilization','Net posted spend against approved cap',
     '<div class="donut" role="img" aria-label="'+esc('Budget utilization, '+percent(share)+' of cap used')+'" style="--share:'+Math.max(0,Math.min(100,(share??0)*100))+'%"><div><strong>'+esc(percent(share))+'</strong><small>of cap used</small></div></div>'+
     '<div class="split"><small>'+esc(money(spend,data.currency))+' posted</small><strong>'+esc(money(remaining,data.currency))+' remaining</strong></div>',span)
 }
-export function efficiency(data,span=4) {
+export function efficiency(data,span=4,app) {
   const rows=data.byCampaign.filter(row=>row.cpa!=null&&row.cpa>=0).sort((a,b)=>a.cpa-b.cpa).slice(0,7)
-  return card('Campaign efficiency','Average posted cost per attributed visitor',bars(rows.map(row=>({...row,value:row.cpa})),value=>money(value,data.currency),'campaign',data.scope.campaign,data.campaignOptions),span)
+  return card('Campaign efficiency','Average posted cost per attributed visitor',bars(rows.map(row=>({...row,value:row.cpa})),value=>money(value,data.currency),'campaign',data.scope.campaign,data.campaignOptions)+(app?chartActions('campaign_efficiency',app):''),span)
 }
 export function campaignTable(data,app,span=12) {
   const columns=[['name','Campaign'],['reach','Reported reach'],['registrations','Registrations'],['visitors','Visitors'],['spend','Net spend'],['cpa','Cost / visitor'],['cpr','Cost / registration'],['showRate','Show-up']]
+  if(data.kind==='historical')columns.splice(2,1,['identified','Identified'],['registrations','Registrations'],['registrationConversion','Registration conversion'])
   const sorted=data.byCampaign.slice().sort((a,b)=>{
     const sign=app.sort.dir
     const key=app.sort.key
@@ -46,14 +40,16 @@ export function campaignTable(data,app,span=12) {
     return (typeof a[key]==='string'?a[key].localeCompare(b[key]):a[key]-b[key])*sign
   })
   const headers=columns.map(([key,label])=>action('sort',esc(label)+(app.sort.key===key?(app.sort.dir===1?' ↑':' ↓'):''),key))
-  const rows=sorted.map(row=>[action('campaign',esc(row.name),row.id),esc(number(row.reach)),esc(number(row.registrations)),esc(number(row.visitors)),esc(money(row.spend,data.currency)),esc(money(row.cpa,data.currency)),esc(money(row.cpr,data.currency)),esc(percent(row.showRate))])
-  return card('Campaign performance','Select a campaign to drill down. Use column headers to sort.',simpleTable(headers,rows,'Campaign performance'),span)
+  const rows=sorted.map(row=>columns.map(([key])=>key==='name'?action('campaign',esc(row.name),row.id):
+    esc(['spend','cpa','cpr'].includes(key)?money(row[key],data.currency):['registrationConversion','showRate'].includes(key)?percent(row[key]):number(row[key]))))
+  return card('Campaign performance','Select a campaign to drill down. Use column headers to sort.',simpleTable(headers,rows,'Campaign performance')+chartActions('campaign_portfolio',app),span)
 }
 export function risks(data,span=4){
-  const stages=data.funnel.slice(1).map((row,i)=>({label:row.name,loss:data.funnel[i].value-row.value})).sort((a,b)=>b.loss-a.loss)
+  const funnelStages=data.attendee&&data.values.strict_showup_rate===null?data.funnel.slice(0,2):data.funnel
+  const stages=funnelStages.slice(1).map((row,i)=>({label:row.name,loss:funnelStages[i].value-row.value})).sort((a,b)=>b.loss-a.loss)
   const biggest=stages[0]
   const items=[]
-  if(biggest)items.push('<div class="stage"><strong>'+esc(number(biggest.loss))+' largest stage loss</strong><p>'+esc(biggest.label)+'. Compare reminder interventions with a holdout.</p></div>')
+  if(biggest)items.push('<div class="stage"><strong>'+esc(number(biggest.loss))+' largest stage loss</strong><p>'+esc(biggest.label)+(biggest.label==='Registered in cohort'?'. Test registration completion in a randomized pilot.':'. Compare reminder interventions with a holdout.')+'</p></div>')
   if(data.values.budget_remaining!=null)items.push('<div class="stage"><strong>'+esc(money(data.values.budget_remaining,data.currency))+' remaining</strong><p>Approved cap less posted marketing spend.</p></div>')
   if(data.values.visitor_goal!=null&&data.values.verified_visitors!=null)items.push('<div class="stage"><strong>'+esc(number(Math.max(0,data.values.visitor_goal-data.values.verified_visitors)))+' visitor gap</strong><p>Against the target effective at the selected cutoff.</p></div>')
   return card('Signals to review','Source-based observations',items.length?'<div class="stack">'+items.join('')+'</div>':empty('No supported alerts in this scope.'),span,action('diagnose','Diagnose'))
@@ -66,11 +62,14 @@ const widget=(key,d,app)=>{
     return campaignTable({...d,byCampaign:d.byCampaign.filter(row=>assigned.has(row.id))},app)
   }
   key=key==='assigned_campaigns'?'campaigns':widgetFamily(key)
-  if(key==='kpis')return metricTiles(d,d.kind==='historical'?['verified_visitors','registered_people','strict_showup_rate','net_spend_inr']:d.kind==='plan'?['plan_allocated','net_spend_inr','budget_remaining','capacity']:['reported_visitors','reported_registrations','cpa','net_spend_inr'])
-  if(key==='trend')return chartTrend(d)
-  if(key==='funnel')return funnel(d)
+  if(key.startsWith('chart_'))return analyticsChart(key.slice(6),app)
+  if(key==='kpis')return metricRow(d,d.kind==='historical'?analyticalPages.home[2]:d.kind==='plan'?
+    ['plan_allocated','net_spend_inr','budget_remaining','capacity','reported_registrations','reported_visitors']:
+    ['reported_visitors','reported_registrations','cpa','net_spend_inr','cpr','ctr'])
+  if(key==='trend')return chartTrend(d,7,app)
+  if(key==='funnel')return funnel(d,5,app)
   if(key==='budget')return budgetCard(d)
-  if(key==='efficiency')return efficiency(d)
+  if(key==='efficiency')return efficiency(d,4,app)
   if(key==='campaigns')return campaignTable(d,app)
   if(key==='risks')return risks(d)
   if(key==='spend')return card('Posted spend','Scoped net marketing amount',lineChart(d.series,[['spend','Net spend','actual',value=>money(value,d.currency)]]),7)
@@ -92,15 +91,26 @@ export function basicView(page,d,app) {
   if(page==='home')return overview(d,app)
   if(page==='campaigns'){
     const selected=d.campaignOptions.find(row=>row.id===d.scope.campaign)
-    return efficiency(d,5)+card('Spend vs. attendance',selected?selected.name+' · selected reporting period':'Attributed visitors by campaign',scatter(d.byCampaign,d.currency,d.comparisonChannels,d.campaignOptions),7)+campaignTable(d,app)
+    return efficiency(d,5,app)+card('Spend vs. attendance',selected?selected.name+' · selected reporting period':'Attributed visitors by campaign',scatter(d.byCampaign,d.currency,d.comparisonChannels,d.campaignOptions)+chartActions('campaign_scatter',app),7)+campaignTable(d,app)
   }
   if(page==='funnel'){
+    if(d.kind==='upload')return chartTrend(d,7,app)+funnel(d,5,app)+campaignTable(d,app)
     const anonymous=['reported_reach','impressions','clicks','sessions','form_starts'].map(key=>[esc(title(key)),esc(number(d.values[key]))])
-    return funnel(d,6)+card('Registration status','Distinct registered people · latest eligible state',bars(Object.entries(d.statuses).map(([key,value])=>({name:title(key),value}))),6)+chartTrend(d)+card('Anonymous marketing activity','Platform events and reported reach',simpleTable(['Measure','Count'],anonymous),5)+cohortMatrix(d)+campaignTable(d,app)
+    const attainment=d.targetVersion?card('Target attainment','Effective plan · '+esc(d.targetVersion.label),simpleTable(['Measure','Actual','Goal','Attainment'],[
+      ['Identified external','external_people','people_goal','people_attainment'],['Registered external','registered_people','registration_goal','registration_attainment'],
+      ['Verified external visitors','verified_visitors','visitor_goal','visitor_attainment']
+    ].map(([label,actual,goal,rate])=>[esc(label),esc(number(d.values[actual])),esc(number(d.values[goal])),esc(percent(d.values[rate]))]),'Effective target attainment'),6):''
+    const admissions=d.attendee?card('Attendance reconciliation','Verified external admissions and unique visitors',simpleTable(['Measure','Value'],[
+      ['Eligible admission events','eligible_admission_events'],['Unique visitors','verified_visitors'],['Registered visitors','registered_visitors'],['Walk-ins','walk_ins'],
+      ['Registered show-up','strict_showup_rate'],['Gross visitor yield','gross_visitor_yield']
+    ].map(([label,key])=>[esc(label),esc(key.endsWith('rate')||key.endsWith('yield')?percent(d.values[key]):number(d.values[key]))]),'Attendance reconciliation'),6):''
+    const more='<details class="card span12"><summary>Marketing and campaign data</summary><div class="dashboard">'+
+      card('Anonymous marketing activity','Platform events and reported reach',simpleTable(['Measure','Count'],anonymous),5)+campaignTable(d,app)+'</div></details>'
+    return funnel(d,6,app)+card('Registration status','Distinct registered people · latest eligible state',bars(Object.entries(d.statuses).map(([key,value])=>({name:title(key),value})))+chartActions('registration_status',app),6)+attainment+admissions+chartTrend(d,7,app)+cohortMatrix(d,app)+more
   }
   return ''
 }
-function cohortMatrix(data){
+function cohortMatrix(data,app){
   const cohorts=data.cohorts??[]
   if(!cohorts.length)return ''
   const weeks=[...new Set(cohorts.map(row=>row.week))]
@@ -111,7 +121,7 @@ function cohortMatrix(data){
     if(!item)return '—'
     return '<span class="heat-cell" style="--heat:'+((item.rate??0)*.28)+'" title="'+esc(item.attended+' attended / '+item.registered+' registered')+'">'+esc(item.rate===null?'Pending':percent(item.rate))+' <small>n='+esc(number(item.registered))+'</small></span>'
   })])
-  return card('Registration cohort show-up','First-registration week × acquisition campaign · rates observed through the selected cutoff.',simpleTable(['Week of',...channels.map(row=>esc(row.name))],rows,'Registration cohort heatmap'))
+  return card('Registration cohort show-up','First-registration week × acquisition campaign · rates observed through the selected cutoff.',simpleTable(['Week of',...channels.map(row=>esc(row.name))],rows,'Registration cohort heatmap')+chartActions('cohort_showup',app))
 }
 function campaignRange(data,campaign){
   return campaign?data.campaignOptions.find(row=>row.id===campaign)??{}:data.coverage
@@ -136,6 +146,7 @@ export function updateCampaignDates(form,data){
 export function filterBar(d) {
   const {start,end}=campaignRange(d,d.scope.campaign)
   const dates=' min="'+esc(start)+'" max="'+esc(end)+'"'+(d.kind==='upload'&&!start?' disabled':'')
-  return '<div class="filters"><form data-form="filters"><label>From <input type="date" name="from" value="'+esc(d.scope.from??'')+'"'+dates+'></label><label>As of <input type="date" name="asOf" value="'+esc(d.scope.asOf??'')+'"'+dates+'></label><label class="campaign-filter">Campaign <select name="campaign" aria-label="Campaign">'+option('','All campaigns',d.scope.campaign)+d.campaignOptions.map(row=>option(row.id,row.name,d.scope.campaign)).join('')+'</select></label><div class="filter-actions"><button>Apply</button>'+action('clear-filter','Reset')+'</div></form><small class="revision">Version '+d.version+' · revision '+d.revision+(d.kind==='historical'?' · IST':'')+'</small></div>'
+  const tracks=d.hasTracks?'<label>Event track <select name="track" aria-label="Event track">'+option('','All tracks',d.scope.track)+d.trackOptions.map(track=>option(track,track,d.scope.track)).join('')+'</select></label>':''
+  return '<div class="filters"><form data-form="filters"><label>From <input type="date" name="from" value="'+esc(d.scope.from??'')+'"'+dates+'></label><label>As of <input type="date" name="asOf" value="'+esc(d.scope.asOf??'')+'"'+dates+'></label><label class="campaign-filter">Campaign <select name="campaign" aria-label="Campaign">'+option('','All campaigns',d.scope.campaign)+d.campaignOptions.map(row=>option(row.id,row.name,d.scope.campaign)).join('')+'</select></label>'+tracks+'<div class="filter-actions"><button>Apply</button>'+action('clear-filter','Reset')+'</div></form><small class="revision">Version '+d.version+' · revision '+d.revision+(d.kind==='historical'?' · IST':'')+'</small></div>'
 }
 export const methodLabels={historical:'Historical baseline',run_rate:'Run-rate',funnel:'Funnel',bottom_up:'Bottom-up',top_down:'Top-down'}

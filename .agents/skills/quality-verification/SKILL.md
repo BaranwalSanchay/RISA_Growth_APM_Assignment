@@ -11,3 +11,5 @@ Run lint/typecheck/unit/integration/e2e/build. Reconcile oracle exact integers a
 Deliver implemented changes, validation evidence, and unresolved blockers. Use the numbered prompt for the corresponding build phase when applicable.
 
 V2: also read `specs/11-acceptance-traceability.md`, `PLANS.md` and `evals/adaptive-evals.json`. Apply the updated phase sequence and relevant specialized V2 skills; preserve original invariants.
+
+For dashboard expansion, follow `evals/dashboard-expansion.md`. Verify the original source and all six attendee workbooks. Exercise chart-sourced Copilot replies and distinguish scripted transport from live provider results.

@@ -9,6 +9,7 @@ docs
 data/raw
 sources
 evals
+Attendee_Workbook_Test_Pack
 prompts
 specs
 .env

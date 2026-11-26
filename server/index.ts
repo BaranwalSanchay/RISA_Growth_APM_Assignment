@@ -1,13 +1,13 @@
-import {accountLogin,loginEnabled,hasMembership,userTheme} from './preferences.ts'
+import {accountLogin,loginEnabled,hasMembership,profileDisplayName,userTheme} from './preferences.ts'
 import {defaultTheme,themeBootstrap,themeCss} from './themes.ts'
-import {aiAvailable} from './ai.ts'
+import {providerOptions} from './ai-provider.ts'
 
 import http, {type IncomingMessage,type ServerResponse} from 'node:http'
 import {createHash,timingSafeEqual} from 'node:crypto'
 import {existsSync,readFileSync} from 'node:fs'
 import {fail,readJson} from './ingestion.ts'
 import {openDemo,identity,workspace,logout, type Identity} from './db.ts'
-import {snapshot,diagnosis,source} from './analytics.ts'
+import {snapshot,diagnosis,attendeeRows,source} from './analytics.ts'
 import {activateDataset,findDataset,readUpload,MAX_UPLOAD} from './datasets.ts'
 import {extraRoutes} from './routes.ts'
 
@@ -48,15 +48,15 @@ export async function json(req:IncomingMessage) {
 }
 const templates=readJson('data/profile-defaults.json')
 const strategy=readJson('data/strategy-defaults.json')
-const files:Record<string,string>={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/ui.js':'ui.js','/views.js':'views.js','/features.js':'features.js','/workspace.js':'workspace.js','/appearance.js':'appearance.js','/chart-theme.js':'chart-theme.js'}
+const files:Record<string,string>={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/ui.js':'ui.js','/views.js':'views.js','/features.js':'features.js','/workspace.js':'workspace.js','/appearance.js':'appearance.js','/chart-theme.js':'chart-theme.js','/dashboard.js':'dashboard.js','/dashboard-modules.json':'dashboard-modules.json'}
 const generated:Record<string,[string,string]>={'/theme-tokens.css':['text/css',themeCss()],'/theme-bootstrap.js':['text/javascript',themeBootstrap()]}
-const types:Record<string,string>={html:'text/html',js:'text/javascript',css:'text/css'}
-const keyConfigured=aiAvailable
-const queryScope=(params:URLSearchParams)=>Object.fromEntries(['asOf','from','campaign'].flatMap(key=>params.get(key)?[[key,params.get(key)]]:[]))
+const types:Record<string,string>={html:'text/html',js:'text/javascript',css:'text/css',json:'application/json'}
+const queryScope=(params:URLSearchParams)=>Object.fromEntries(['asOf','from','campaign','track'].flatMap(key=>params.get(key)?[[key,params.get(key)]]:[]))
 
 route('GET','/api/bootstrap',async({session})=>{
   const state=await workspace(session)
-  return {actor:session.actor,active:state.active,revision:state.revision,datasets:[{id:'historical',name:'CampusFest 2025',version:1},{id:'plan',name:'Growth plan',version:1},...state.datasets.map(({id,name,version,mappingVersion,fork,archived,hash})=>({id,name,version,mappingVersion,fork,archived,historical:hash==='historical'}))], ai:keyConfigured(),templates,strategy,membership:session.subject?'account':'isolated_demo',accountLogin:loginEnabled()}
+  const aiProvider=providerOptions()
+  return {actor:session.actor,displayName:profileDisplayName(session),active:state.active,revision:state.revision,datasets:[{id:'historical',name:'CampusFest 2025',version:1},{id:'plan',name:'Growth plan',version:1},...state.datasets.map(({id,name,version,mappingVersion,fork,archived,hash,mapping})=>({id,name,version,mappingVersion,fork,archived,uploaded:hash!=='historical',historical:hash==='historical'||mapping.grain==='attendee'}))], ai:Boolean(aiProvider),aiProvider,templates,strategy,membership:session.subject?'account':'isolated_demo',accountLogin:loginEnabled()}
 })
 route('GET','/api/snapshot',async({session,url})=>{
   const state=await workspace(session)
@@ -64,7 +64,9 @@ route('GET','/api/snapshot',async({session,url})=>{
 })
 route('GET','/api/diagnosis',async({session,url})=>{
   const state=await workspace(session)
-  return diagnosis(await snapshot(session,state,url.searchParams.get('dataset')||state.active,queryScope(url.searchParams),false))
+  const id=url.searchParams.get('dataset')||state.active
+  const data=await snapshot(session,state,id,queryScope(url.searchParams),false)
+  return diagnosis(data,data.attendee?await attendeeRows(session,findDataset(state,id)):source.rows)
 })
 route('POST','/api/activate',async({session,req})=>activateDataset(session,(await json(req)).id))
 route('GET','/api/source',async({session,url,res})=>{

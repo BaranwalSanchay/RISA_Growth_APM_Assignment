@@ -2,13 +2,15 @@
 import {esc,$,number,money,title,dateLabel,option,action,empty,cap,card,field,form,grid,select,simpleTable,dataAlt,icon} from './ui.js'
 import {methodLabels,widgetFamily} from './views.js'
 import {adoptAppearance,appearanceSection} from './appearance.js'
+import {widgetTitle} from './dashboard.js'
 const roles=['growth_lead','campaign_manager','data_analyst','finance_manager','operations_lead']
 const modes=['auto','analyze','diagnose','forecast','what_if','optimize','experiment','execute']
-const rolesMapping=['date','group','registrations','visitors','spend','reach','impressions','clicks']
-const roleLabel={date:'Reporting date',group:'Campaign or channel group',registrations:'Additive reported registrations',visitors:'Additive reported visitors',spend:'Posted net spend',reach:'Reported reach',impressions:'Impressions',clicks:'Clicks'}
+const rolesMapping=['date','group','registrations','visitors','spend','reach','impressions','clicks','sessions','form_starts','track']
+const roleLabel={date:'Reporting date',group:'Campaign or channel group',registrations:'Additive reported registrations',visitors:'Additive reported visitors',spend:'Posted net spend',reach:'Reported reach',impressions:'Impressions',clicks:'Clicks',sessions:'Landing-page sessions',form_starts:'Registration form starts',track:'Event track (explicit mapping)'}
 const labelWidget={kpis:'Key metrics',trend:'Attendance & registration trend',funnel:'Attendee funnel',budget:'Budget utilization',efficiency:'Campaign efficiency',risks:'Signals to review',campaigns:'Campaign performance',spend:'Posted spend',tasks:'Execution'}
-const displayWidget=key=>labelWidget[widgetFamily(key)]??title(key)
+const displayWidget=key=>labelWidget[widgetFamily(key)]??widgetTitle(key)??title(key)
 const isDemo=state=>state.boot.membership==='isolated_demo'
+export const workspaceProfileName=boot=>boot.displayName?.trim()||(boot.membership==='isolated_demo'?'Sanchay Baranwal':title(boot.actor))
 const canImport=state=>['growth_lead','data_analyst'].includes(state.boot.actor)
 const activeDataset=state=>state.boot.datasets.find(row=>row.id===state.boot.active)
 const options=(items,selected)=>items.map(item=>option(item,title(item),selected)).join('')
@@ -25,6 +27,7 @@ function availableWidgets(state,draft){
 }
 function preferencesView(state){
   const prefs=state.prefs,draft=editablePrefs(state),available=availableWidgets(state,draft)
+  const roleName=title(state.boot.actor),profileName=workspaceProfileName(state.boot)
   const items=draft.widgets.map((row,index)=>[
     '<span class="widget-label"><span data-widget-handle="'+esc(row.key)+'" class="widget-grip" title="Drag to reorder" aria-hidden="true">'+icon('grip')+'</span>'+esc(displayWidget(row.key))+'</span>',row.key==='kpis'?'<small>Full KPI row</small>':
       '<label class="row"><span class="visually-hidden">Width for '+esc(displayWidget(row.key))+'</span><select data-action-change="widget-size:'+esc(row.key)+'">'+option('auto','Auto',row.size==null?'auto':'')+option('4','One third',String(row.size))+option('6','One half',String(row.size))+option('12','Full width',String(row.size))+'</select></label>',
@@ -32,43 +35,63 @@ function preferencesView(state){
   ])
   const capText=(actor)=>({growth_lead:'Manage campaigns, tasks and goals. Approve budget changes.',campaign_manager:'Edit assigned campaigns and tasks. Preview transfers for review.',data_analyst:'Import and map datasets. Explore analytics and save scenarios.',finance_manager:'Post ledger entries and approve allocation transfers.',operations_lead:'Manage execution tasks and capacity planning.'})[actor]
   return appearanceSection(state,draft.density)+card('Workspace identity',isDemo(state)?'Isolated evaluator demo':'Member account',
-    '<div class="stack"><p><strong>'+esc(title(state.boot.actor))+'</strong></p><p>'+esc(capText(state.boot.actor))+'</p><div class="actions">'+
-    (state.boot.accountLogin?action('account-login','Sign in as member'):'')+action('sign-out','Sign out')+(isDemo(state)?action('reset-demo','Reset demo','','danger'):'')+'</div></div>',4)+
+    '<div class="stack"><p><strong>'+esc(profileName)+'</strong></p>'+
+    (profileName!==roleName?'<p>'+esc(roleName)+'</p>':'')+'<p>'+esc(capText(state.boot.actor))+'</p><div class="actions">'+
+    (state.boot.accountLogin?action('account-login','Sign in as member'):'')+action('sign-out','Sign out')+(isDemo(state)?action('reset-demo','Reset demo','','danger'):'')+'</div></div>',4,'','workspace-identity')+
     card('Dashboard layout','Drag widgets to reorder them, or use the Move buttons. Save to apply the layout.',
       '<div class="stack">'+simpleTable(['Widget','Width','Order and visibility'],items,'Dashboard layout editor')+
       '<div class="row"><label class="row">Add widget <select data-action-change="widget-add"'+(available.length?'':' disabled')+'>'+option('',available.length?'Choose a widget':'All widgets are on the dashboard','')+available.map(key=>option(key,displayWidget(key))).join('')+'</select></label></div>'+
       '<form id="dashboard-layout-preferences" data-form="save-prefs" class="stack">'+grid(select('mode','Default AI mode',options(modes,draft.mode))+
         select('method','Default estimate method',Object.entries(methodLabels).map(([key,label])=>option(key,label,draft.method)).join('')))+'<div><button class="primary">Save layout</button></div></form>'+
-      '<div class="actions">'+action('cancel-layout','Discard layout edits')+action('reset-layout','Restore role defaults')+'</div></div>',8)+
+      '<div class="actions">'+action('cancel-layout','Discard layout edits')+action('reset-layout','Restore role defaults')+'</div></div>',8,'','dashboard-layout')+
     card('Saved views','Store the active dataset, filters and dashboard layout for this profile.',
       '<div class="stack">'+form('save-view',field('name','View name','','text','required maxlength="75"'),'Save current view')+
       simpleTable(['View','Dataset','Filters','Actions'],(prefs?.views??[]).map(row=>[
         esc(row.name),esc(state.boot.datasets.find(item=>item.id===row.dataset)?.name??row.dataset),esc(Object.values(row.filters).join(' · ')||'Default filters'),
         '<div class="actions">'+action('load-view','Open',row.id)+action('remove-view','Remove',row.id,'quiet danger')+'</div>'
       ]),'Saved views')+'</div>',8)+
-      card('Pinned insights','Saved by this profile and labeled when evidence becomes stale.',
+      card('Pinned insights','Answers saved from your Copilot conversations. Earlier evidence is labeled.',
         state.pins?.length?state.pins.map(row=>'<div class="stage"><strong>'+esc(title(row.mode))+'</strong> '+cap(row.datasetId!==state.data.datasetId||row.revision!==state.data.revision?'Earlier context':'Current revision','gray')+'<p>'+esc(row.text)+'</p></div>').join(''):empty('Pin an insight from the Growth Copilot.'),4,action('load-pins','Refresh'))
 }
 function importMapping(preview,state){
-  const selected=state.stageTable??preview.profile[0]?.name, info=preview.profile.find(row=>row.name===selected)
-  if(!info)return empty('No supported tables were detected.')
+  if(preview.attendee&&!preview.remapId){
+    const {issues}=preview.attendee
+    return '<div class="stack">'+cap(preview.name,'teal')+
+      '<p>Attendee workbook · '+number(preview.profile.length)+' sheets · IST · INR</p>'+attendeeSchema(preview.attendee)+
+      (issues.length?simpleTable(['Sheet','Invalid field','Rows'],issues.map(issue=>[esc(issue.sheet),esc(issue.field),esc(number(issue.count))])):
+        form('commit-upload','<input type="hidden" name="grain" value="attendee"><label class="row"><input type="checkbox" name="confirm" value="yes" required> Confirm attendee workbook import in IST and INR.</label>','Commit and activate'))+'</div>'
+  }
+  const candidates=preview.suggestions?.filter(item=>item.grain!=='generic')??[]
+  const selected=state.stageTable??(candidates.length===1?candidates[0].table:preview.profile.length===1?preview.profile[0].name:'')
+  const info=preview.profile.find(row=>row.name===selected)
+  const tableChoice='<label class="row">Primary table <select data-action-change="mapping-table">'+option('','Choose a table',selected)+
+    preview.profile.map(row=>option(row.name,row.name+' · '+number(row.rowCount)+' rows',selected)).join('')+'</select></label>'
+  if(!info)return '<div class="stack">'+cap(preview.name,'teal')+tableChoice+
+    '<p>Choose a table to use for dashboard metrics. Other tables remain available for exploration.</p></div>'
   const current=preview.mapping?.table===selected?preview.mapping:null
-  const suggested=info.fields.filter(row=>row.suggested).length
-  const grain=current?.grain??(suggested>1&&info.fields.some(row=>row.suggested==='date')?'daily_aggregate':suggested>1?'aggregate':'generic')
+  const proposal=preview.suggestions?.find(item=>item.table===selected)
+  const grain=current?.grain??proposal?.grain??'generic'
+  const mapping=current??proposal
   const roles=rolesMapping.map(role=>{
-    const choice=current?.fields[role]??info.fields.find(field=>field.suggested===role)?.field??''
+    const choice=mapping?.fields[role]??''
     return select('map_'+role,roleLabel[role],option('','Unmapped',choice)+info.fields.map(row=>option(row.field,row.field,choice)).join(''))
   }).join('')
   return '<div class="stack">'+cap(preview.name,'teal')+
-    '<label class="row">Primary table <select data-action-change="mapping-table">'+preview.profile.map(row=>option(row.name,row.name+' · '+number(row.rowCount)+' rows',selected)).join('')+'</select></label>'+
+    tableChoice+(proposal?.ambiguous.length?'<p class="notice">Choose the columns for '+esc(proposal.ambiguous.map(role=>roleLabel[role]).join(', '))+'. More than one column matches.</p>':'')+
     simpleTable(['Field','Type','Missing','Distinct','Key candidate','Suggested role'],info.fields.map(row=>[esc(row.field),esc(row.type??'Source field'),esc(number(row.missing)),esc(number(row.distinct)),row.keyCandidate?'Yes':'—',esc(roleLabel[row.suggested]??'—')]),'Upload schema profile')+
     '<small>'+esc(number(info.duplicateRows))+' exact row copies detected. Choose a stable key to deduplicate reliably.</small>'+
     form('commit-upload','<input type="hidden" name="table" value="'+esc(selected)+'">'+grid(
       select('grain','Grain',option('generic','Generic table',grain)+option('daily_aggregate','Daily additive aggregates',grain)+option('aggregate','Additive aggregates',grain))+
-      field('currency','Spend currency (ISO code)',current?.currency??'','text','maxlength="3" placeholder="INR"')+
+      field('currency','Spend currency (ISO code)',mapping?.currency??'','text','maxlength="3" placeholder="INR"')+
       select('timezone','Reporting timezone',option('','Choose timezone',current?.timezone??'')+option('Asia/Kolkata','Asia/Kolkata',current?.timezone)+option('UTC','UTC',current?.timezone))+
       select('key','Deduplicate by stable key',option('','No stable key',current?.key??'')+info.fields.filter(row=>/(?:^|[_ -])(?:id|key)$/i.test(row.field)).map(row=>option(row.field,row.field,current?.key)).join(''))+roles)+
       '<label class="row"><input type="checkbox" name="confirm" value="yes" required> I confirm the selected grain, additive metrics, currency and timezone.</label>','Commit and activate')+'</div>'
+}
+function attendeeSchema(attendee){
+  return '<details><summary>Stable keys and relationships</summary>'+
+    simpleTable(['Sheet','Stable key'],attendee.keys.map(row=>[esc(row.table),esc(row.key)]))+
+    simpleTable(['Reference','Target','Matched','Unmatched'],attendee.relationships.map(row=>[
+      esc(row.leftTable+'.'+row.leftKey),esc(row.rightTable+'.'+row.rightKey),esc(number(row.matched)),esc(number(row.unmatched))]))+'</details>'
 }
 function queryForm(state){
   const prof=state.profile
@@ -106,6 +129,7 @@ function dataView(state){
       esc(row.name),row.version+(row.mappingVersion?'.'+row.mappingVersion:''),cap(row.archived?'Archived':row.id===state.boot.active?'Active':row.fork?'Sandbox':'Available',row.id===state.boot.active?'teal':'gray'),
       '<div class="actions">'+(row.id!==state.boot.active&&!row.archived?action('activate-dataset','Activate',row.id):'')+(row.id!=='plan'&&!row.archived&&canImport(state)?action('fork-dataset','Fork',row.id):'')+
         (row.mappingVersion&&canImport(state)?action('archive-dataset',row.archived?'Restore':'Archive',row.id):'')+
+        (row.uploaded&&canImport(state)?action('delete-dataset','Delete',row.id,'quiet danger'):'')+
         (row.id!=='plan'?'<a href="/api/source?dataset='+encodeURIComponent(row.id)+'">Download source</a>':'')+'</div>'
     ]),'Available dataset versions'),12)
   const importing=canImport(state)?card('Import a dataset','XLSX, CSV or JSON · up to 25 MB','<div class="stack">'+form('upload-file','<label class="field">Data file <input type="file" name="file" accept=".xlsx,.csv,.json" required></label>','Profile file')+
@@ -114,16 +138,21 @@ function dataView(state){
   const showProfile=current?.id!=='plan'?
     card('Source profile','Retained tabs, schema and row provenance',profile?'<div class="stack"><p>'+esc(profile.name)+' · SHA-256 '+esc(profile.hash)+'</p>'+
       simpleTable(['Table','Rows','Fields'],profile.profile.map(table=>[esc(table.name),esc(number(table.rowCount)),esc(number(table.fields.length))]),'Retained source tables')+
-      (profile.mapping?'<p class="notice">'+esc(title(profile.mapping.grain))+' · '+esc(profile.mapping.timezone??'Undated')+' · '+esc(profile.mapping.currency??'No spend unit')+'</p>':
+      (profile.attendee?attendeeSchema(profile.attendee):'')+
+      (profile.mapping&&!profile.attendee?'<p class="notice">'+esc(title(profile.mapping.grain))+' · '+esc(profile.mapping.timezone??'Undated')+' · '+esc(profile.mapping.currency??'No spend unit')+'</p>':
         '<details class="data-alt"><summary>Historical reconciliation</summary>'+simpleTable(['Table','Original rows','Eligible rows','Exact copies','Quarantined'],Object.entries(profile.report??{}).map(([key,row])=>[esc(key),esc(number(row.raw)),esc(number(row.distinct)),esc(number(row.copies)),esc(number(row.quarantined?.length))]))+'</details>')+
-      (canImport(state)&&profile.mapping&&!current.fork?action('remap','Version field mapping'):'')+'</div>':action('load-data-profile','Inspect current dataset'),6):''
+      (canImport(state)&&profile.mapping&&!profile.attendee&&!current.fork?action('remap','Version field mapping'):'')+'</div>':action('load-data-profile','Inspect current dataset'),6):''
   const explorer=current?.mappingVersion&&!current.historical&&state.data.kind==='upload'?card('Aggregate explorer','Run a typed query over selected and approved fields.',profile?queryForm(state):action('load-data-profile','Load dataset schema'),6):''
   const compareResult=state.compare
+  const comparisons=state.prefs?.comparisons??[]
   const compare=card('Compare datasets','Review definition compatibility before calculating changes.','<div class="stack">'+
     form('compare',grid(select('left','Left dataset',datasetOptions(state,state.boot.active))+select('right','Right dataset',datasetOptions(state,current?.id==='historical'?'plan':'historical'))+
       field('from','Aligned from date','','date')+field('asOf','Aligned as-of date','','date')),'Compare datasets')+
     (compareResult?'<p class="notice">'+esc(compareResult.compatible?'Compatible scope and definitions.':compareResult.issues.join(' '))+'</p>'+
-      simpleTable(['Metric',esc(compareResult.left.name),esc(compareResult.right.name),'Right minus left'],compareResult.rows.filter(row=>row.left!=null||row.right!=null).map(row=>[esc(title(row.key)),esc(number(row.left)),esc(number(row.right)),esc(number(row.delta))]),'Dataset comparison'):'')+'</div>')
+      simpleTable(['Metric',esc(compareResult.left.name),esc(compareResult.right.name),'Right minus left'],compareResult.rows.filter(row=>row.left!=null||row.right!=null).map(row=>[esc(title(row.key)),esc(number(row.left)),esc(number(row.right)),esc(number(row.delta))]),'Dataset comparison')+
+      form('save-comparison',field('name','Comparison name','','text','required maxlength="75"'),'Save comparison'):'')+
+    (comparisons.length?simpleTable(['Saved comparison','Actions'],comparisons.map(item=>[esc(item.name),
+      '<div class="actions">'+action('open-comparison','Open',item.id)+action('remove-comparison','Remove',item.id,'quiet')+'</div>']),'Saved comparisons'):'')+'</div>')
   const forkEditor=current?.fork&&canImport(state)?card('Sandbox observations','Source rows are preserved. Edits apply to the active fork.',
     current.historical?
       form('sandbox-spend',grid(select('campaign','Campaign',state.data.campaignOptions.filter(row=>row.id!=='unattributed').map(row=>option(row.id,row.name,row.id==='C02'?'C02':null)).join(''))+
@@ -134,7 +163,7 @@ function dataView(state){
       '<details class="data-alt"><summary>Review up to 100 source rows</summary>'+simpleTable(Object.keys(profile.preview?.[0]??{}).map(esc),
         (profile.preview??[]).map(row=>Object.keys(profile.preview[0]).map(key=>esc(row[key]??'—'))),'Editable source rows')+'</details></div>':
       action('load-data-profile','Load fork schema')):''
-  return collection+importing+showProfile+explorer+relationEditor(state)+forkEditor+compare
+  return collection+importing+showProfile+explorer+(profile?.attendee?'':relationEditor(state))+forkEditor+compare
 }
 export function workspaceView(page,state,h){
   if(page==='settings')return preferencesView(state)
@@ -143,9 +172,8 @@ export function workspaceView(page,state,h){
   return ''
 }
 async function reloadIdentity(state,h){
-  state.identityRevision++
-  Object.assign(state,{data:null,plan:null,boot:null,prefs:null,draftPrefs:null,scope:{},messages:[],thread:'default',threads:[],alerts:null,pins:null,profile:null,preview:null,chatMode:null,chatMethod:null,viewPrefs:null,experiments:null,scenarioDrafts:null,forecast:null,forecastInputs:null,optimizeResult:null})
-  if(h.chat.open)h.chat.close()
+  h.resetChat()
+  Object.assign(state,{data:null,plan:null,boot:null,prefs:null,draftPrefs:null,scope:{},alerts:null,pins:null,profile:null,preview:null,viewPrefs:null,experiments:null,scenarioDrafts:null,forecast:null,forecastInputs:null,optimizeResult:null})
   adoptAppearance(state)
   await h.bootstrap()
   await h.refresh()
@@ -221,15 +249,33 @@ export function enableLayoutDrag(state,h){
   document.addEventListener('pointercancel',finish)
 }
 export async function workspaceAction(name,value,button,state,h){
+  if(name==='open-comparison'||name==='remove-comparison'){
+    const item=state.prefs?.comparisons?.find(row=>row.id===value)
+    if(!item)return true
+    const identity=state.identityRevision,revision=state.data.revision
+    if(name==='open-comparison'){
+      const result=await h.api('compare',{data:{left:item.left,right:item.right,scope:item.scope}})
+      if(identity!==state.identityRevision||revision!==state.data.revision)return true
+      state.compare=result
+      state.compareScope=item.scope
+    }else{
+      const prefs=await h.api('preferences',{data:{revision:state.prefs.revision,comparisonAction:'remove',id:item.id}})
+      if(identity!==state.identityRevision)return true
+      state.prefs=prefs
+    }
+    h.render()
+    return true
+  }
   if(name.startsWith('widget-')){await mutateLayout(name,value,state,h,button);return true}
   if(name==='cancel-layout'){state.draftPrefs=null;h.render();return true}
   if(name==='reset-layout'){h.showModal('Restore your role layout',form('reset-layout','<p>Restore default widgets, density and AI mode for this profile?</p>','Restore defaults'));return true}
   if(name==='account-login'){h.showModal('Sign in as a workspace member',loginForm());return true}
   if(name==='sign-out'){
     await h.api('logout',{data:{}})
-    state.identityRevision++
-    Object.assign(state,{data:null,boot:null,prefs:null,messages:[],threads:[],plan:null,pins:null,alerts:null,profile:null,preview:null,scope:{},scenarioDrafts:null,forecast:null,forecastInputs:null,optimizeResult:null})
+    h.resetChat()
+    Object.assign(state,{data:null,boot:null,prefs:null,plan:null,pins:null,alerts:null,profile:null,preview:null,scope:{},scenarioDrafts:null,forecast:null,forecastInputs:null,optimizeResult:null})
     adoptAppearance(state)
+    document.body.classList.remove('nav-open')
     $('#topbar').innerHTML='';$('#sidebar').innerHTML=''
     $('#main').innerHTML='<section class="card stack"><h1>Signed out</h1>'+loginForm()+action('retry','Open evaluator demo')+'</section>'
     return true
@@ -245,12 +291,27 @@ export async function workspaceAction(name,value,button,state,h){
     state.prefs=await h.api('preferences',{data:{revision:state.prefs.revision,viewAction:'remove',id:value}})
     h.render();return true
   }
-  if(name==='load-pins'){state.pins=await h.api('pins');h.render();return true}
+  if(name==='load-pins'){
+    const identity=state.identityRevision,pins=await h.api('pins')
+    if(identity===state.identityRevision){state.pins=pins;h.render()}
+    return true
+  }
   if(name==='ack-alert'){
     await h.api('alerts',{data:{id:value,scope:state.scope}})
     state.alerts=await h.api('alerts?'+h.query());h.render();return true
   }
   if(name==='activate-dataset'){await h.selectDataset(value);return true}
+  if(name==='delete-dataset'){
+    const dataset=state.boot.datasets.find(row=>row.id===value)
+    if(!dataset?.uploaded)return true
+    h.showModal('Delete dataset version',form('delete-dataset',
+      '<p>Delete <strong>'+esc(dataset.name)+'</strong> version '+esc(dataset.version+'.'+dataset.mappingVersion)+' and its saved views and Copilot history?</p>'+
+      '<p>This is permanent. The source file is removed when its last version is deleted.</p>'+
+      (dataset.id===state.boot.active?'<p>The dashboard will return to CampusFest 2025.</p>':'')+
+      '<input type="hidden" name="id" value="'+esc(value)+'"><input type="hidden" name="revision" value="'+esc(state.data.revision)+'">'+
+      '<label class="row"><input type="checkbox" name="confirm" value="yes" required> Permanently delete this version.</label>','Delete dataset'))
+    return true
+  }
   if(name==='archive-dataset'){
     const dataset=state.boot.datasets.find(row=>row.id===value)
     h.showModal(dataset.archived?'Restore dataset version':'Archive dataset version',form('archive-dataset',
@@ -262,7 +323,10 @@ export async function workspaceAction(name,value,button,state,h){
     await h.bootstrap();await h.selectDataset(dataset.id);h.notify('Editable fork created');return true
   }
   if(name==='load-data-profile'){
-    state.profile=await h.api('profile-data?'+h.query());state.queryTable=null;state.queryRelationship=null;h.render();return true
+    const identity=state.identityRevision
+    const result=await h.api('profile-data?'+h.query())
+    if(identity===state.identityRevision){state.profile=result;state.queryTable=null;state.queryRelationship=null;h.render()}
+    return true
   }
   if(name==='remap'){
     state.preview={...state.profile,remapId:state.data.datasetId}
@@ -297,11 +361,12 @@ export async function workspaceForm(name,values,node,state,h){
   if(name==='upload-file'){
     const file=values.file
     if(!file?.size||file.size>25*1024*1024)throw new Error('Choose a file between 1 byte and 25 MB.')
-    const controller=new AbortController()
+    state.uploadController?.abort()
+    const controller=new AbortController(),identity=state.identityRevision
     state.uploadController=controller;state.uploadPending=true;state.preview=null;h.render()
     try{
       const result=await h.api('upload',{method:'POST',headers:{'X-File-Name':encodeURIComponent(file.name),'Content-Type':'application/octet-stream'},body:file,signal:controller.signal})
-      if(!controller.signal.aborted){state.preview=result;state.stageTable=null}
+      if(!controller.signal.aborted&&identity===state.identityRevision){state.preview=result;state.stageTable=null}
     }catch(error){if(error.name!=='AbortError')throw error}
     finally{if(state.uploadController===controller){state.uploadPending=false;h.render()}}
     return true
@@ -309,7 +374,7 @@ export async function workspaceForm(name,values,node,state,h){
   if(name==='commit-upload'){
     const fields=values.grain==='generic'?{}:Object.fromEntries(rolesMapping.filter(role=>values['map_'+role]).map(role=>[role,values['map_'+role]]))
     const result=await h.api('upload/commit',{data:{hash:state.preview.hash,remapId:state.preview.remapId,confirm:values.confirm==='yes',
-      mapping:{table:values.table,grain:values.grain,currency:values.currency.trim().toUpperCase()||undefined,timezone:values.timezone||undefined,key:values.key||undefined,fields}}})
+      mapping:{table:values.table,grain:values.grain,currency:values.currency?.trim().toUpperCase()||undefined,timezone:values.timezone||undefined,key:values.key||undefined,fields}}})
     state.preview=null;state.importReport=(result.reused?'Reused existing version':'Committed version '+result.dataset.version+'.'+result.dataset.mappingVersion)+
       ' · '+number(result.report.copies)+' exact copies skipped · '+number(result.report.quarantined.length)+' groups quarantined'
     await h.bootstrap();await h.selectDataset(result.dataset.id);h.notify(state.importReport);return true
@@ -325,12 +390,49 @@ export async function workspaceForm(name,values,node,state,h){
     h.render();return true
   }
   if(name==='compare'){
-    state.compare=await h.api('compare',{data:{left:values.left,right:values.right,scope:{from:values.from||undefined,asOf:values.asOf||undefined}}})
-    h.render();return true
+    const identity=state.identityRevision,revision=state.data.revision
+    const result=await h.api('compare',{data:{left:values.left,right:values.right,scope:{from:values.from||undefined,asOf:values.asOf||undefined}}})
+    if(identity===state.identityRevision&&revision===state.data?.revision){
+      state.compare=result
+      state.compareScope={from:values.from||undefined,asOf:values.asOf||undefined}
+      h.render()
+    }
+    return true
+  }
+  if(name==='save-comparison'){
+    const {left,right}=state.compare
+    const identity=state.identityRevision
+    const prefs=await h.api('preferences',{data:{revision:state.prefs.revision,comparisonAction:'save',name:values.name,left:left.id,right:right.id,scope:state.compareScope}})
+    if(identity===state.identityRevision){state.prefs=prefs;h.render()}
+    return true
   }
   if(name==='archive-dataset'){
     const result=await h.api('dataset/archive',{data:{id:values.id,archived:values.archived==='true',revision:state.data.revision,confirm:true}})
     h.modal.close();await h.bootstrap();await h.selectDataset(result.active);h.notify(result.dataset.archived?'Dataset archived':'Dataset restored');return true
+  }
+  if(name==='delete-dataset'){
+    const previous=state.data.datasetId
+    node.querySelector('[role="alert"]')?.remove()
+    let active
+    try{
+      const result=await h.api('dataset/delete',{data:{id:values.id,revision:Number(values.revision),confirm:values.confirm==='yes'}})
+      active=result.active
+    }catch(error){
+      const message=document.createElement('p')
+      message.className='notice error'
+      message.setAttribute('role','alert')
+      message.textContent=error.message
+      node.prepend(message)
+      return true
+    }
+    h.modal.close()
+    state.compare=null
+    if(state.preview?.remapId===values.id)state.preview=null
+    await h.bootstrap()
+    if(active!==previous)await h.selectDataset(active)
+    else await h.refresh(true)
+    h.notify('Dataset deleted')
+    return true
   }
   if(name==='sandbox-spend'||name==='sandbox-cell'){
     await h.api('fork/edit',{data:{...values,id:state.data.datasetId,revision:state.data.revision}})

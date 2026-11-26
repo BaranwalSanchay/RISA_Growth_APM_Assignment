@@ -6,7 +6,12 @@ import { fail, sha, readJson, type Mapping } from './ingestion.ts'
 
 type Param = string | number | Buffer
 type RecordValue = Record<string, any>
-type Database = { run(sql: string, ...args: Param[]): Promise<number>, one(sql: string, ...args: Param[]): Promise<RecordValue | undefined> }
+type Database = {
+  run(sql: string, ...args: Param[]): Promise<number>
+  one(sql: string, ...args: Param[]): Promise<RecordValue | undefined>
+  releaseUpload(document:string, workspace:string, serial:number, hash:string):Promise<number>
+}
+const updateWorkspace='UPDATE workspaces SET serial=serial+1,document=? WHERE id=? AND serial=?'
 
 async function connect(): Promise<Database> {
   const schema = readFileSync('migrations/001.sql','utf8')
@@ -18,7 +23,13 @@ async function connect(): Promise<Database> {
     await pool.query(schema)
     return {
       async run(sql, ...args) { return (await pool.query(translated(sql), args)).rowCount ?? 0 },
-      async one(sql, ...args) { return (await pool.query(translated(sql), args)).rows[0] }
+      async one(sql, ...args) { return (await pool.query(translated(sql), args)).rows[0] },
+      async releaseUpload(document,id,serial,hash){
+        const result=await pool.query(translated(`WITH changed AS (${updateWorkspace} RETURNING id),
+          released AS (DELETE FROM uploads WHERE workspace IN (SELECT id FROM changed) AND hash=?)
+          SELECT id FROM changed`),[document,id,serial,hash])
+        return result.rowCount??0
+      }
     }
   }
   const path = process.env.SQLITE_PATH || '.runtime/campusfest.sqlite'
@@ -28,7 +39,16 @@ async function connect(): Promise<Database> {
   db.exec(schema)
   return {
     async run(sql, ...args) { return Number(db.prepare(sql).run(...args).changes) },
-    async one(sql, ...args) { return db.prepare(sql).get(...args) as RecordValue | undefined }
+    async one(sql, ...args) { return db.prepare(sql).get(...args) as RecordValue | undefined },
+    async releaseUpload(document,id,serial,hash){
+      db.exec('BEGIN IMMEDIATE')
+      try{
+        const updated=Number(db.prepare(updateWorkspace).run(document,id,serial).changes)
+        if(updated)db.prepare('DELETE FROM uploads WHERE workspace=? AND hash=?').run(id,hash)
+        db.exec('COMMIT')
+        return updated
+      }catch(error){db.exec('ROLLBACK');throw error}
+    }
   }
 }
 
@@ -52,6 +72,7 @@ export function seedWorkspace() {
     },
     preferences: {} as Record<string, RecordValue>, approvals: {} as Record<string,RecordValue>,
     audit: [] as RecordValue[], chats: {} as Record<string,RecordValue[]>, pins: {} as Record<string,RecordValue[]>,
+    chatTitles: {} as Record<string,Record<string,string>>,
     alerts: {} as Record<string,string[]>
   }
 }
@@ -81,13 +102,19 @@ export async function workspace(session: Identity): Promise<Workspace> {
   if (!row) fail('Workspace unavailable', 404)
   return JSON.parse(row.document)
 }
-export async function mutate<T>(session: Identity, change: (state: Workspace) => T): Promise<T> {
+export async function mutate<T>(session: Identity, change: (state: Workspace) => T, options:{
+  requireUpload?:string
+  releaseUpload?:(state:Workspace)=>string|undefined
+}={}): Promise<T> {
   for (let attempt=0; attempt<6; attempt++) {
     const row = await db.one('SELECT serial,document FROM workspaces WHERE id=?', session.workspace)
     if (!row) fail('Workspace unavailable', 404)
+    if(options.requireUpload&&!await db.one('SELECT hash FROM uploads WHERE workspace=? AND hash=?',session.workspace,options.requireUpload))fail('Upload not found in this workspace',404)
     const state = JSON.parse(row.document) as Workspace
     const result = change(state)
-    const updated = await db.run('UPDATE workspaces SET serial=serial+1,document=? WHERE id=? AND serial=?', JSON.stringify(state),session.workspace,row.serial)
+    const document=JSON.stringify(state), release=options.releaseUpload?.(state)
+    const updated=release?await db.releaseUpload(document,session.workspace,row.serial,release):
+      await db.run(updateWorkspace,document,session.workspace,row.serial)
     if (updated === 1) return result
   }
   fail('Concurrent change. Refresh and retry.',409)
