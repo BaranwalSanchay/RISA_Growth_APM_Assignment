@@ -79,4 +79,4 @@ The system manages simulated records only. Venue occupancy, guardian consent and
 
 ## Deployment status
 
-The local SQLite application and browser workflow were verified. The Neon production branch passed live PostgreSQL/TLS, Realtime, workspace isolation, and hosted workbook checks. A Render Free Blueprint is ready for publication. The Render service and public evaluator URL are pending.
+The [public evaluator link](https://campusfest-growth-center-dcp0.onrender.com) runs on one Render Free Docker service. Enter the evaluator code to open an isolated workspace. For this deployment, the code is saved as `DEMO_ACCESS_KEY` in the Git-ignored `.env.hosted` file. The deployed commit is `3ca9c01`. The HTTPS health route, fresh-browser flow, historical workbook hash, Neon Realtime refresh and demo reset passed. Copilot is configured with the OpenRouter free route. A live model response was not verified.

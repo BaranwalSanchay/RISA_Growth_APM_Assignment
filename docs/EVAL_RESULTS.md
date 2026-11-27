@@ -1,6 +1,10 @@
 
 # Evaluation results
 
+## Public Render deployment
+
+On 27 November 2026, the Render CLI reported commit `3ca9c01` live on the Free Docker service. The public HTTPS smoke test checked `/health`, the evaluator gate, secure HTTP-only cookies, the historical replay, the downloaded workbook's exact manifest hash, and denial of access to `/.env.local`. Neon Realtime delivered the committed revision through Render. Reset invalidated the previous demo cookie and restored the historical replay. Chromium in a fresh context opened Executive Overview, displayed the Realtime refresh prompt, and loaded the updated dataset. The hosted Copilot route was configured, but a live request using historical aggregates was blocked by automatic approval review. [Public evaluator](https://campusfest-growth-center-dcp0.onrender.com)
+
 ## Neon Postgres and Realtime
 
 On 27 November 2026, `neon deploy` reported that the `production` branch already matched the policy, listed Postgres and Realtime, and pulled seven variables into `.env.local`. The first deploy attempt needed a browser sign-in. `npm.cmd run build`, all 51 tests in `npm.cmd test`, and `npm.cmd run test:browser` passed. `node --env-file=.env.local scripts/seed-hosted.ts` verified and stored all 11 workbook sheets.
@@ -208,7 +212,7 @@ Final strict show-up was 1,925 ÷ 2,800 = 68.75%. Gross yield was 2,050 ÷ 2,800
 | E22 | Mocked provider transport verified the earlier replay and fresh evidence. Late reply was rejected after activation changed. |
 | E23–E24 | Imported instruction column remained restricted, arbitrary query operators and cross-origin writes were denied, and unavailable provider state was explicit. |
 | E25–E26 | Task and goal writes, reload and server restart, role isolation, responsive layout and keyboard chart data passed. |
-| E27 | Fresh browser and isolated reset passed locally. The public URL portion is pending hosting access. |
+| E27 | Fresh browser entry and isolated reset passed locally and against the public Render deployment. |
 | E28 | Scoped CPR tool output matched the independent aggregation. The real natural-language query is pending provider configuration. |
 
 ## Adaptive V cases
