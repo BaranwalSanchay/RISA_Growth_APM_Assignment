@@ -7,6 +7,8 @@ services:
     healthCheckPath: /health
     autoDeployTrigger: "off"
     envVars:
+      - key: PUBLIC_DEMO
+        value: "1"
       - key: DATABASE_URL
         sync: false
       - key: DEMO_ACCESS_KEY

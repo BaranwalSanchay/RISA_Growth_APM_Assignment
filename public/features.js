@@ -437,7 +437,7 @@ export function chatMarkup(state){
     (!busy&&!state.chatLoadError&&!messages?'<div class="chat-empty"><h3>Start a conversation</h3>'+(composing?'<div class="chat-suggestions">'+suggestions.map(value=>action('suggest',esc(value),value)).join('')+'</div>':'')+'</div>':'')+'</div>'+
     '<footer class="chat-footer">'+(state.chartContext?'<div class="split notice"><span>Attached chart · '+esc(d?.charts[state.chartContext.key]?.title??'Previous scope')+'</span>'+
       action('chart-detach','Remove chart','','quiet')+'</div>':'')+(state.chatError?'<p class="notice error" role="alert">'+esc(state.chatError)+'</p>':'')+
-    (!available?'<p class="notice">AI unavailable. Configure an AI provider on the server. Analytics and scenario tools remain available.</p>':composing?
+    (!available?(state.boot.publicDemo?'<p class="notice">Copilot requires <a href="/?evaluator=1">evaluator access</a>.</p>':'<p class="notice">AI unavailable. Configure an AI provider on the server. Analytics and scenario tools remain available.</p>'):composing?
       '<form class="chat-composer" data-form="chat"><label class="field">'+(messages?'Ask a follow-up':'Ask about this workspace')+'<textarea name="message" rows="2" maxlength="3000" required '+(busy?'readonly ':'')+'placeholder="'+(messages?'Continue this conversation…':'Ask a question about the current dataset…')+'">'+'\n'+esc(state.chatText??'')+'</textarea></label><button class="primary" type="submit" '+(busy||state.chatReplyLengthRequest?'disabled':'')+'>'+icon('send')+'Send</button></form>':'')+'</footer>'
 }
 async function chatAction(name,value,button,state,h){

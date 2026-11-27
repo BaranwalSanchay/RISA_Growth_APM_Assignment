@@ -1,6 +1,6 @@
 
 import {scryptSync,timingSafeEqual,randomUUID} from 'node:crypto'
-import {db,workspace,mutate,newSession,logout,openDemo,roles,ownerKey,seedWorkspace,type Identity,type Role} from './db.ts'
+import {db,workspace,mutate,newSession,logout,openDemo,isPublicDemo,roles,ownerKey,seedWorkspace,type Identity,type Role} from './db.ts'
 import {readJson,fail,instant} from './ingestion.ts'
 import {modes} from './ai.ts'
 import {methods} from './decisions.ts'
@@ -129,7 +129,7 @@ export function preferencesRoutes({route,json}:Input){
     if(session.subject)fail('Only isolated demo workspaces can be reset',403)
     const input=await json(req)
     if(input.confirm!==true)fail('Confirm this demo reset')
-    const next=await openDemo(session.actor)
+    const next=await openDemo(session.actor,isPublicDemo(session))
     await db.run('DELETE FROM sessions WHERE workspace=?',session.workspace)
     token(next.token)
     return {active:'historical',revision:0}

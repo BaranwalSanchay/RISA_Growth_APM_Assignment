@@ -130,9 +130,9 @@ function dataView(state){
       '<div class="actions">'+(row.id!==state.boot.active&&!row.archived?action('activate-dataset','Activate',row.id):'')+(row.id!=='plan'&&!row.archived&&canImport(state)?action('fork-dataset','Fork',row.id):'')+
         (row.mappingVersion&&canImport(state)?action('archive-dataset',row.archived?'Restore':'Archive',row.id):'')+
         (row.uploaded&&canImport(state)?action('delete-dataset','Delete',row.id,'quiet danger'):'')+
-        (row.id!=='plan'?'<a href="/api/source?dataset='+encodeURIComponent(row.id)+'">Download source</a>':'')+'</div>'
+        (row.id!=='plan'&&!state.boot.publicDemo?'<a href="/api/source?dataset='+encodeURIComponent(row.id)+'">Download source</a>':'')+'</div>'
     ]),'Available dataset versions'),12)
-  const importing=canImport(state)?card('Import a dataset','XLSX, CSV or JSON · up to 25 MB','<div class="stack">'+form('upload-file','<label class="field">Data file <input type="file" name="file" accept=".xlsx,.csv,.json" required></label>','Profile file')+
+  const importing=canImport(state)&&!state.boot.publicDemo?card('Import a dataset','XLSX, CSV or JSON · up to 25 MB','<div class="stack">'+form('upload-file','<label class="field">Data file <input type="file" name="file" accept=".xlsx,.csv,.json" required></label>','Profile file')+
     (state.uploadPending?'<p class="notice">Parsing and profiling upload…</p>'+action('cancel-upload','Cancel'):'')+(state.preview?importMapping(state.preview,state):'')+
     (state.importReport?'<p class="notice">'+esc(state.importReport)+'</p>':'')+'</div>'):''
   const showProfile=current?.id!=='plan'?

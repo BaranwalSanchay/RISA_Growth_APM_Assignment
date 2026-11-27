@@ -6,7 +6,7 @@ import http, {type IncomingMessage,type ServerResponse} from 'node:http'
 import {createHash,timingSafeEqual} from 'node:crypto'
 import {existsSync,readFileSync} from 'node:fs'
 import {fail,readJson} from './ingestion.ts'
-import {openDemo,identity,workspace,logout, type Identity} from './db.ts'
+import {openDemo,isPublicDemo,identity,workspace,logout, type Identity} from './db.ts'
 import {snapshot,diagnosis,attendeeRows,source} from './analytics.ts'
 import {activateDataset,findDataset,readUpload,MAX_UPLOAD} from './datasets.ts'
 import {extraRoutes} from './routes.ts'
@@ -15,6 +15,7 @@ import {realtimeEnabled,streamWorkspaceRevisions} from './realtime.ts'
 type Context={req:IncomingMessage,res:ServerResponse,url:URL,session:Identity,token:(value:string)=>void}
 export type Handler=(context:Context)=>Promise<unknown>|unknown
 const api=new Map<string,Handler>()
+const publicDemoEnabled=process.env.PUBLIC_DEMO==='1'&&process.env.DEMO_DISABLED!=='1'
 const usefulHeaders={'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}
 export function route(method:string,path:string,handler:Handler) {api.set(method+' '+path,handler)}
 export function reply(res:ServerResponse,status:number,data:unknown) {
@@ -56,8 +57,9 @@ const queryScope=(params:URLSearchParams)=>Object.fromEntries(['asOf','from','ca
 
 route('GET','/api/bootstrap',async({session})=>{
   const state=await workspace(session)
-  const aiProvider=providerOptions()
-  return {actor:session.actor,displayName:profileDisplayName(session),active:state.active,revision:state.revision,datasets:[{id:'historical',name:'CampusFest 2025',version:1},{id:'plan',name:'Growth plan',version:1},...state.datasets.map(({id,name,version,mappingVersion,fork,archived,hash,mapping})=>({id,name,version,mappingVersion,fork,archived,uploaded:hash!=='historical',historical:hash==='historical'||mapping.grain==='attendee'}))], ai:Boolean(aiProvider),aiProvider,templates,strategy,membership:session.subject?'account':'isolated_demo',accountLogin:loginEnabled(),realtime:realtimeEnabled}
+  const publicDemo=isPublicDemo(session)
+  const aiProvider=publicDemo?null:providerOptions()
+  return {actor:session.actor,displayName:profileDisplayName(session),active:state.active,revision:state.revision,datasets:[{id:'historical',name:'CampusFest 2025',version:1},{id:'plan',name:'Growth plan',version:1},...state.datasets.map(({id,name,version,mappingVersion,fork,archived,hash,mapping})=>({id,name,version,mappingVersion,fork,archived,uploaded:hash!=='historical',historical:hash==='historical'||mapping.grain==='attendee'}))], ai:Boolean(aiProvider),aiProvider,publicDemo,templates,strategy,membership:session.subject?'account':'isolated_demo',accountLogin:loginEnabled(),realtime:realtimeEnabled}
 })
 route('GET','/api/workspace/revisions',({res,session})=>streamWorkspaceRevisions(res,session,()=>hasMembership(session)))
 route('GET','/api/snapshot',async({session,url})=>{
@@ -72,6 +74,7 @@ route('GET','/api/diagnosis',async({session,url})=>{
 })
 route('POST','/api/activate',async({session,req})=>activateDataset(session,(await json(req)).id))
 route('GET','/api/source',async({session,url,res})=>{
+  if(isPublicDemo(session)) fail('Source downloads require evaluator access',403)
   const id=url.searchParams.get('dataset')||'historical'
   if(id==='historical') return download(res,source.bytes,'Attendee Dataset.xlsx')
   const dataset=findDataset(await workspace(session),id)
@@ -126,7 +129,7 @@ const server=http.createServer(async(req,res)=>{
     }
     const token=(value:string)=>res.setHeader('Set-Cookie','risa_session='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+(value?604800:0)+(process.env.COOKIE_SECURE==='1'?'; Secure':''))
     let session=await identity(cookie)
-    if(session&&!hasMembership(session)){
+    if(session&&(!hasMembership(session)||(isPublicDemo(session)&&!publicDemoEnabled))){
       await logout(session)
       token('')
       session=null
@@ -138,17 +141,20 @@ const server=http.createServer(async(req,res)=>{
       token(account.token)
       return reply(res,200,{actor:account.actor})
     }
-    if(!session&&url.pathname==='/api/bootstrap') {
+    const evaluatorRequested=url.searchParams.get('evaluator')==='1'
+    if(url.pathname==='/api/bootstrap'&&(!session||(evaluatorRequested&&isPublicDemo(session)))) {
       if(process.env.DEMO_DISABLED==='1') fail('Sign in to open your workspace',401)
       limit('demo:'+req.socket.remoteAddress,30,600000)
       const required=process.env.DEMO_ACCESS_KEY
       const supplied=req.headers['x-demo-access-key']
-      if(required&&(typeof supplied!=='string'||!matchesSecret(supplied,required))) fail('Enter the evaluator access code',401)
-      session=await openDemo()
+      const guest=publicDemoEnabled&&!evaluatorRequested
+      if(!guest&&(required||publicDemoEnabled)&&(!required||typeof supplied!=='string'||!matchesSecret(supplied,required))) fail('Enter the evaluator access code',401)
+      session=await openDemo('growth_lead',guest)
       token(session.token)
     }
     if(!session) fail('Open a workspace first',401)
     limit('workspace:'+session.workspace,240,60000)
+    if(isPublicDemo(session)&&method==='POST'&&(url.pathname==='/api/chat'||url.pathname==='/api/upload'||url.pathname==='/api/upload/commit')) fail('This action requires evaluator access',403)
     if(url.pathname==='/api/chat'&&method==='POST') limit('ai:'+session.workspace,12,60000)
     if(url.pathname==='/api/upload'&&method==='POST') limit('upload:'+session.workspace,8,60000)
     const result=await handler!({req,res,url,session,token})

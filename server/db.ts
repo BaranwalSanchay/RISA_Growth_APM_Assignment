@@ -84,9 +84,11 @@ export function seedWorkspace() {
   }
 }
 
-export async function openDemo(actor:Role='growth_lead'): Promise<Identity> {
+export const isPublicDemo=(session:Identity)=>session.workspace.startsWith('public:')
+
+export async function openDemo(actor:Role='growth_lead',publicAccess=false): Promise<Identity> {
   if (process.env.DEMO_DISABLED === '1') fail('Evaluator demo is disabled', 503)
-  const workspace = randomUUID()
+  const workspace = (publicAccess?'public:':'')+randomUUID()
   await db.run('INSERT INTO workspaces(id,document) VALUES (?,?)', workspace, JSON.stringify(seedWorkspace()))
   return newSession(workspace,actor)
 }
