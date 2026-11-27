@@ -1,6 +1,12 @@
 
 # Evaluation results
 
+## Neon Postgres and Realtime
+
+On 27 November 2026, `neon deploy` reported that the `production` branch already matched the policy, listed Postgres and Realtime, and pulled seven variables into `.env.local`. The first deploy attempt needed a browser sign-in. `npm.cmd run build`, all 51 tests in `npm.cmd test`, and `npm.cmd run test:browser` passed. `node --env-file=.env.local scripts/seed-hosted.ts` verified and stored all 11 workbook sheets.
+
+`node --env-file=.env.local tests/neon.mjs` started the actual app against Neon, received the initial and committed Realtime revisions, denied anonymous access, kept the separate workspace isolated, and confirmed that a task and session survived a restart. The hosted entry point served the original workbook with its manifest checksum. The first live test expected the pre-activation revision. The final smoke test uses the revision returned by dataset activation.
+
 ## Free hosting preparation
 
 On 27 November 2026, `npm.cmd test` passed 51 tests, `npm.cmd run build` passed, and `npm.cmd run test:browser` passed. Startup checks rejected a missing database URL, an HTTP origin, and a missing evaluator code. The seed command rejected a missing database URL. A local HTTP smoke check verified the public landing page and health route, evaluator authentication, secure HTTP-only cookies, unauthenticated workbook denial, authenticated source checksum, and the absence of an environment-file route.

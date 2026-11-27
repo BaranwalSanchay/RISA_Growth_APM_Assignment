@@ -272,6 +272,7 @@ export async function workspaceAction(name,value,button,state,h){
   if(name==='account-login'){h.showModal('Sign in as a workspace member',loginForm());return true}
   if(name==='sign-out'){
     await h.api('logout',{data:{}})
+    h.stopRevisionStream()
     h.resetChat()
     Object.assign(state,{data:null,boot:null,prefs:null,plan:null,pins:null,alerts:null,profile:null,preview:null,scope:{},scenarioDrafts:null,forecast:null,forecastInputs:null,optimizeResult:null})
     adoptAppearance(state)

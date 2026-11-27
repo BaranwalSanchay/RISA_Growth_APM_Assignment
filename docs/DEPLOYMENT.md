@@ -13,6 +13,20 @@ docker compose --env-file .env.local up --build
 
 Use the included PostgreSQL volume or provide `DATABASE_URL` for a managed database. The app container reads the original workbook through the read-only mount at `/app/data/raw`. The Docker build context excludes the workbook, assignment, environment files and local database. The local application can use SQLite on a persistent volume as an alternative to PostgreSQL.
 
+## Neon backend
+
+`neon.ts` declares Realtime for the Neon Postgres project. The app retains its existing session and workspace authorization. It uses `DATABASE_URL` for queries and `DATABASE_URL_UNPOOLED` for the startup migration when the CLI supplies both. `NEON_REALTIME_URL` and `NEON_REALTIME_SECRET` configure a server-side subscription. The browser receives only revision numbers for its own authenticated workspace and can refresh when a newer revision is available.
+
+After `neon deploy` pulls the variables into `.env.local`, run the following from the project root. If Neon wrote to `.env`, use `--env-file=.env` in both Node commands.
+
+```powershell
+node --env-file=.env.local scripts/seed-hosted.ts
+npm.cmd run build
+node --env-file=.env.local tests/neon.mjs
+```
+
+The live smoke test boots the app twice, creates a task in an isolated demo workspace, checks the Realtime stream and workspace isolation, and verifies restart persistence and the workbook checksum using the hosted entry point.
+
 ## Free hosted evaluator on Render and Neon
 
 The [Render Blueprint](../render.yaml) selects a single Free Docker web service and probes `/health`. Use a [Neon Free database](https://neon.com/blog/neon-free-plan-1-gb-per-project) for workspace persistence across restarts. Render puts idle services to sleep, so the first request after a quiet period can take about a minute. Use an account without a payment method to have Render pause the free service at the monthly bandwidth limit. [Render free tier](https://render.com/docs/free)
@@ -20,7 +34,7 @@ The [Render Blueprint](../render.yaml) selects a single Free Docker web service 
 1. Create a dedicated Neon Free database. Set `DATABASE_URL` in your shell or an ignored local `.env.hosted` file. Use the provider's server connection URI with `sslmode=verify-full`.
 2. Run `node --env-file-if-exists=.env.hosted scripts/seed-hosted.ts` from the repository root. This checks the local workbook against its manifest and inserts the verified bytes into private PostgreSQL storage. The command is safe to rerun. The hosted app reads and verifies the exact same workbook at startup. Keep `data/raw` out of the Git repository and Docker image.
 3. Connect Render to the private code repository and create a Blueprint from `render.yaml`. Supply the database connection string in the Blueprint prompt. Render generates `DEMO_ACCESS_KEY` and provides the HTTPS origin through `RENDER_EXTERNAL_URL`. For a custom domain, set `APP_ORIGIN` to its exact HTTPS origin. The hosted entry point enables secure cookies and listens on the service port.
-4. To enable Copilot, add only the selected providers' settings from `.env.local` as private Render environment variables. Leave local bind, port, SQLite and Python overrides out of the hosted configuration. Provider requests consume each provider's quota and can incur charges on billed provider accounts. Keep Copilot unconfigured or use provider accounts with a hard free-tier limit if zero spend is required. [Render environment variables](https://render.com/docs/configure-environment-variables)
+4. Add `DATABASE_URL_UNPOOLED`, `NEON_REALTIME_URL` and `NEON_REALTIME_SECRET` as private Render environment variables if Neon supplied them. To enable Copilot, add the selected providers' settings as private environment variables too. Provider requests consume each provider's quota and can incur charges on billed provider accounts. Keep Copilot unconfigured or use provider accounts with a hard free-tier limit if zero spend is required. [Render environment variables](https://render.com/docs/configure-environment-variables)
 5. Once `/health` returns ready, open the assigned HTTPS URL in a fresh browser. Confirm that the dashboard prompts for the evaluator access code, enter the code, and verify replay, workspace isolation, a persisted edit, and Copilot if enabled. Share the URL and send the evaluator code privately.
 
 ## Hosted evaluator with a private file mount
@@ -65,4 +79,4 @@ The system manages simulated records only. Venue occupancy, guardian consent and
 
 ## Deployment status
 
-The local SQLite application and browser workflow were verified. A Render Free Blueprint and private PostgreSQL seed path are ready for hosting. This workspace has no Git remote, authenticated hosting access or hosted database connection. Docker Desktop's daemon was unavailable. The container, PostgreSQL/TLS path, and public evaluator URL are pending hosted verification.
+The local SQLite application and browser workflow were verified. The Neon production branch passed live PostgreSQL/TLS, Realtime, workspace isolation, and hosted workbook checks. A Render Free Blueprint is ready for publication. The Render service and public evaluator URL are pending.

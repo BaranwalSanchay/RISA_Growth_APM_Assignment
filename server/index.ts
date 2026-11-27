@@ -10,6 +10,7 @@ import {openDemo,identity,workspace,logout, type Identity} from './db.ts'
 import {snapshot,diagnosis,attendeeRows,source} from './analytics.ts'
 import {activateDataset,findDataset,readUpload,MAX_UPLOAD} from './datasets.ts'
 import {extraRoutes} from './routes.ts'
+import {realtimeEnabled,streamWorkspaceRevisions} from './realtime.ts'
 
 type Context={req:IncomingMessage,res:ServerResponse,url:URL,session:Identity,token:(value:string)=>void}
 export type Handler=(context:Context)=>Promise<unknown>|unknown
@@ -56,8 +57,9 @@ const queryScope=(params:URLSearchParams)=>Object.fromEntries(['asOf','from','ca
 route('GET','/api/bootstrap',async({session})=>{
   const state=await workspace(session)
   const aiProvider=providerOptions()
-  return {actor:session.actor,displayName:profileDisplayName(session),active:state.active,revision:state.revision,datasets:[{id:'historical',name:'CampusFest 2025',version:1},{id:'plan',name:'Growth plan',version:1},...state.datasets.map(({id,name,version,mappingVersion,fork,archived,hash,mapping})=>({id,name,version,mappingVersion,fork,archived,uploaded:hash!=='historical',historical:hash==='historical'||mapping.grain==='attendee'}))], ai:Boolean(aiProvider),aiProvider,templates,strategy,membership:session.subject?'account':'isolated_demo',accountLogin:loginEnabled()}
+  return {actor:session.actor,displayName:profileDisplayName(session),active:state.active,revision:state.revision,datasets:[{id:'historical',name:'CampusFest 2025',version:1},{id:'plan',name:'Growth plan',version:1},...state.datasets.map(({id,name,version,mappingVersion,fork,archived,hash,mapping})=>({id,name,version,mappingVersion,fork,archived,uploaded:hash!=='historical',historical:hash==='historical'||mapping.grain==='attendee'}))], ai:Boolean(aiProvider),aiProvider,templates,strategy,membership:session.subject?'account':'isolated_demo',accountLogin:loginEnabled(),realtime:realtimeEnabled}
 })
+route('GET','/api/workspace/revisions',({res,session})=>streamWorkspaceRevisions(res,session,()=>hasMembership(session)))
 route('GET','/api/snapshot',async({session,url})=>{
   const state=await workspace(session)
   return snapshot(session,state,url.searchParams.get('dataset')||state.active,queryScope(url.searchParams))
@@ -150,9 +152,9 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/api/chat'&&method==='POST') limit('ai:'+session.workspace,12,60000)
     if(url.pathname==='/api/upload'&&method==='POST') limit('upload:'+session.workspace,8,60000)
     const result=await handler!({req,res,url,session,token})
-    if(!res.writableEnded) reply(res,200,result??{})
+    if(!res.writableEnded&&!res.destroyed) reply(res,200,result??{})
   } catch(error) {
-    if(res.writableEnded)return
+    if(res.writableEnded||res.destroyed)return
     const status=Number((error as {status?:number}).status)||500
     if(status===500) console.error(error instanceof Error?error.name+': '+error.message:'Unexpected error')
     reply(res,status,{error:status===500?'The workspace could not complete this request.':(error as Error).message})

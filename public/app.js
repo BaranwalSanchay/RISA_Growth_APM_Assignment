@@ -9,6 +9,7 @@ import {analyticalPages,navGroups,moduleView,analyticsChart,exportChart,formatMe
 const main=$('#main'), modal=$('#modal'), chat=$('#chat')
 const state={page:'home',scope:{},sort:{key:'visitors',dir:-1},prefs:null, data:null, boot:null,preview:null,forecast:null,query:null,messages:[],thread:'default',identityRevision:0}
 let sequence=0,selection=0,activation=Promise.resolve(),controller,toastTimer,chatFeedbackTimer,chatAtEnd=true
+let revisionStream,liveRevision=-1
 async function api(path,options={}){
   const {data,headers,...rest}=options
   const response=await fetch('/api/'+path,{...rest,...(data!==undefined?{method:options.method??'POST',body:JSON.stringify(data),headers:{'Content-Type':'application/json',...headers}}:{headers})})
@@ -24,7 +25,19 @@ function showModal(name,content){
 function query(extra={}){
   return new URLSearchParams(Object.entries({dataset:state.boot?.active,...state.scope,...extra}).filter(([,value])=>value!==undefined&&value!=='' )).toString()
 }
-const helpers={api,notify,showModal,query,modal,chat,refresh,render,renderChat,resetChat,chatFeedback,bootstrap,selectDataset}
+const helpers={api,notify,showModal,query,modal,chat,refresh,render,renderChat,resetChat,chatFeedback,bootstrap,selectDataset,stopRevisionStream}
+function stopRevisionStream(){
+  revisionStream?.close()
+  revisionStream=null
+  liveRevision=-1
+}
+function showRevisionNotice(){
+  const notice=$('#workspace-live-update')
+  if(!notice||!state.data)return
+  const newer=liveRevision>state.data.revision
+  if(newer===Boolean(notice.firstChild))return
+  notice.innerHTML=newer?'<div class="notice">Workspace data changed. '+action('refresh-live','Refresh workspace')+'</div>':''
+}
 function chatFeedback(message){
   clearTimeout(chatFeedbackTimer)
   const status=chat.querySelector('.chat-feedback')
@@ -163,7 +176,8 @@ function render(){
   if(!content)content=card(name,'',empty('There are no records in this view yet.'))
   const status=d.attendee?'Attendee dashboard':d.kind==='historical'?'2025 Dashboard · Delhi':d.kind==='plan'?'Simulation · Delhi':'Dataset workspace'
   const focusedSection=main.querySelector('.card[tabindex="-1"]:focus')?.id
-  main.innerHTML='<div class="page-head"><div><div class="eyebrow"><i class="dot"></i>'+esc(status)+'</div><h1>'+esc(name)+'</h1><p>'+esc(analyticalPages[state.page][1])+'</p></div>'+(state.page==='home'?action('page',icon('settings')+' Customize dashboard','settings'):'')+'</div>'+filterBar(d)+'<div class="dashboard">'+content+'<section class="span12 notice">'+d.notices.map(notice=>'<p>'+esc(notice)+'</p>').join('')+'</section></div>'
+  main.innerHTML='<div class="page-head"><div><div class="eyebrow"><i class="dot"></i>'+esc(status)+'</div><h1>'+esc(name)+'</h1><p>'+esc(analyticalPages[state.page][1])+'</p></div>'+(state.page==='home'?action('page',icon('settings')+' Customize dashboard','settings'):'')+'</div><div id="workspace-live-update" role="status"></div>'+filterBar(d)+'<div class="dashboard">'+content+'<section class="span12 notice">'+d.notices.map(notice=>'<p>'+esc(notice)+'</p>').join('')+'</section></div>'
+  showRevisionNotice()
   if(focusedSection)document.getElementById(focusedSection)?.focus({preventScroll:true})
   renderChat()
 }
@@ -172,6 +186,19 @@ async function bootstrap(headers){
   state.prefs=await api('preferences').catch(error=>error.status===404?null:Promise.reject(error))
   adoptAppearance(state)
   shell()
+  stopRevisionStream()
+  if(state.boot.realtime){
+    const stream=new EventSource('/api/workspace/revisions')
+    revisionStream=stream
+    stream.addEventListener('revision',event=>{
+      if(revisionStream!==stream)return
+      const revision=Number(event.data)
+      if(Number.isSafeInteger(revision)&&revision>liveRevision){liveRevision=revision;showRevisionNotice()}
+    })
+    stream.addEventListener('unavailable',()=>{
+      if(revisionStream===stream)notify('Live workspace updates are temporarily unavailable. You can still refresh the dashboard.')
+    },{once:true})
+  }
 }
 async function refresh(quiet=false){
   if(!state.boot)return
@@ -318,6 +345,15 @@ async function control(name,value,button){
     return
   }
   if(name==='retry')return state.boot?refresh():start()
+  if(name==='refresh-live'){
+    state.plan=null
+    state.compare=null
+    state.query=null
+    const active=state.boot.active
+    await bootstrap()
+    if(state.boot.active!==active){state.scope={};state.viewPrefs=null;resetChat()}
+    return refresh()
+  }
   if(name==='close'){button.closest('dialog')?.close();return}
   if(name==='chart-detach'){state.chartContext=null;return renderChat({focus:true})}
   if(['campaign','track'].includes(name)&&modal.contains(button))modal.close()

@@ -18,9 +18,16 @@ async function connect(): Promise<Database> {
   if (process.env.DATABASE_URL) {
     const moduleName = 'pg'
     const {Pool} = (await import(moduleName)).default
-    const pool = new Pool({connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000, max: 8, allowExitOnIdle: true})
+    const connectionString=(url:string)=>url.replace(/([?&]sslmode=)require(?=&|$)/,'$1verify-full')
+    const pool = new Pool({connectionString:connectionString(process.env.DATABASE_URL), connectionTimeoutMillis:10000, max:8, allowExitOnIdle:true})
+    pool.on('error',()=>console.error('An idle PostgreSQL connection closed'))
+    if (process.env.DATABASE_URL_UNPOOLED) {
+      const migrations=new Pool({connectionString:connectionString(process.env.DATABASE_URL_UNPOOLED), connectionTimeoutMillis:10000, max:1})
+      try {await migrations.query(schema)} finally {await migrations.end()}
+    } else {
+      await pool.query(schema)
+    }
     const translated = (sql: string) => { let index = 0; return sql.replace(/\?/g, () => '$' + (++index)) }
-    await pool.query(schema)
     return {
       async run(sql, ...args) { return (await pool.query(translated(sql), args)).rowCount ?? 0 },
       async one(sql, ...args) { return (await pool.query(translated(sql), args)).rows[0] },
