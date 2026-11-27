@@ -154,16 +154,16 @@ export function prepareSource(tables: Tables, validateAllReferences=false) {
   return {rows, report}
 }
 
-function loadOriginal() {
+function loadOriginal(workbook?: Buffer) {
   const manifest = readJson('data/source-manifest.json')
-  const bytes = readFileSync(manifest.workbook)
+  const bytes = workbook ?? readFileSync(manifest.workbook)
   if (bytes.length !== manifest.bytes || sha(bytes) !== manifest.sha256) fail('Original workbook checksum mismatch', 500)
   const tables = parseUpload(bytes, 'xlsx')
   if (JSON.stringify(Object.keys(tables)) !== JSON.stringify(manifest.worksheet_names)) fail('Original worksheet registry mismatch', 500)
   return {bytes, tables, hash: manifest.sha256 as string, ...prepareSource(tables)}
 }
 let original: ReturnType<typeof loadOriginal> | undefined
-export const loadSource=()=>original??=loadOriginal()
+export const loadSource=(workbook?: Buffer)=>original??=loadOriginal(workbook)
 
 const attendeeLinks=[
   ['people','first_campaign_id','campaigns'],['campaign_daily','campaign_id','campaigns'],

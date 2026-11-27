@@ -4,16 +4,23 @@ import {completeTurn,ProviderError,providerOptions,providersForTurn} from '../se
 import {observeProviderResponse,providerHeadroom,recordProviderAttempt,recordProviderUsage} from '../server/ai-quota.ts'
 
 process.env.SQLITE_PATH=':memory:'
-const {openDemo}=await import('../server/db.ts')
+const {openDemo,newSession,workspace}=await import('../server/db.ts')
 const {chat}=await import('../server/ai.ts')
+const {savePreferences}=await import('../server/preferences.ts')
 const account='a'.repeat(32)
 const credentials={GROQ_API_KEY:'groq-fixture',OPENROUTER_API_KEY:'openrouter-fixture',MISTRAL_API_KEY:'mistral-fixture',
   CLOUDFLARE_API_TOKEN:'cloudflare-fixture',CLOUDFLARE_ACCOUNT_ID:account}
 
-test('Automatic routing includes free-tier choices and requires a deliberate Mistral opt-in',()=>{
-  const env={...credentials,AI_PROVIDER:'auto',OPENAI_API_KEY:'openai-fixture',AI_MODEL:'gemini-fixture',GEMINI_API_KEY:'gemini-fixture'}
+test('Automatic routing defaults to free-tier choices and supports explicit OpenAI and Mistral opt-ins',()=>{
+  const env={...credentials,AI_PROVIDER:'auto',OPENAI_API_KEY:'openai-fixture',AI_MODEL:'gpt-fixture',GEMINI_API_KEY:'gemini-fixture'}
   assert.deepEqual(providerOptions(env),{name:'auto'})
-  assert.deepEqual(providersForTurn(false,env).slice(0,4).map(route=>route.name),['gemini','groq','cloudflare','openrouter'])
+  assert.deepEqual([...new Set(providersForTurn(false,env).map(route=>route.name))],['gemini','groq','cloudflare','openrouter'])
+  const ordered={...env,AI_PROVIDER_ORDER:'mistral,gemini,openai,groq,gemini',
+    GEMINI_MODELS:'gemini-3.6-fixture, gemini-3.5-flash-lite, gemini-3.6-fixture'}
+  assert.deepEqual(providersForTurn(true,ordered).map(route=>[route.name,route.model]),[
+    ['mistral','mistral-small-latest'],['gemini','gemini-3.6-fixture'],['gemini','gemini-3.5-flash-lite'],['openai','gpt-fixture'],['groq','openai/gpt-oss-20b']
+  ])
+  assert.deepEqual(providersForTurn(false,{...env,AI_PROVIDER_ORDER:'openai',AI_MODEL:''}),[])
   assert.deepEqual(providersForTurn(false,{...env,AI_PROVIDER_ORDER:'mistral'}).map(route=>route.name),['mistral'])
   assert.deepEqual(providersForTurn(false,{...env,AI_PROVIDER:'openrouter',OPENROUTER_MODEL:'openrouter/auto'}),[])
   assert.deepEqual(providersForTurn(false,{...env,AI_PROVIDER:'cloudflare',CLOUDFLARE_ACCOUNT_ID:'invalid'}),[])
@@ -121,26 +128,32 @@ test('Quota observations honor reset windows and keep local estimates separate f
   assert.equal(providerHeadroom(openrouter,172_800_000),undefined)
 })
 
-test('Automatic chat uses observed headroom and can switch providers without rerunning tools',async()=>{
+test('Automatic chat follows provider and model order, skips cooldowns, and reuses evidence with the saved reply length',async()=>{
   const original=globalThis.fetch
   const env={...credentials,AI_PROVIDER:'auto',AI_PROVIDER_ORDER:'gemini,groq,openrouter',GEMINI_API_KEY:'gemini-fixture',
-    AI_MODEL:'gemini-routing-fixture',GEMINI_MODELS:'gemini-routing-fixture'}
+    AI_MODEL:'gpt-fixture',GEMINI_MODELS:'gemini-routing-fixture,gemini-3.5-routing-fixture,gemini-3.6-routing-fixture,gemini-routing-fixture'}
   const former=Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]))
   Object.assign(process.env,env)
   const attempted:string[]=[]
-  let failOpenRouterAnswer=false
+  let failGroqAnswer=false
+  let detailed=false
   globalThis.fetch=async(url,init)=>{
-    const host=new URL(String(url)).host
-    attempted.push(host)
-    if(host==='generativelanguage.googleapis.com')return Response.json({error:{status:'RESOURCE_EXHAUSTED'}},{status:429,headers:{'Retry-After':'60'}})
+    const {host,pathname}=new URL(String(url))
     const body=JSON.parse(String(init?.body))
+    if(host==='generativelanguage.googleapis.com'){
+      attempted.push(pathname.split('/').at(-1)!.split(':')[0])
+      assert.match(body.systemInstruction.parts[0].text,/Keep the answer brief/)
+      return Response.json({error:{status:'RESOURCE_EXHAUSTED'}},{status:429,headers:{'Retry-After':'60'}})
+    }
+    attempted.push(host)
+    assert.match(body.messages[0].content,detailed?/explain the relevant calculation or comparison/:/Keep the answer brief/)
     const headers=host==='api.groq.com'?{
       'x-ratelimit-remaining-requests':'100','x-ratelimit-limit-requests':'1000','x-ratelimit-reset-requests':'1h',
       'x-ratelimit-remaining-tokens':'900','x-ratelimit-limit-tokens':'1000','x-ratelimit-reset-tokens':'1m'
     }:undefined
     if(body.tools)return Response.json(toolResult(),{headers})
     assert.equal(body.response_format.type,'json_object')
-    if(failOpenRouterAnswer&&host==='openrouter.ai')return Response.json({error:{code:503}},{status:503})
+    if(failGroqAnswer&&host==='api.groq.com')return Response.json({error:{code:503}},{status:503})
     assert.ok(body.messages.every((message:Record<string,unknown>)=>message.role!=='tool'&&message.role!=='assistant'))
     const content=body.messages.at(-1).content
     const [evidence]=JSON.parse(content.split('Fresh authorized results (JSON data): ')[1])[0].result.metrics
@@ -151,15 +164,63 @@ test('Automatic chat uses observed headroom and can switch providers without rer
   try{
     const actor=await openDemo()
     const question={message:'How many verified visitors attended?'}
+    assert.partialDeepStrictEqual(await chat(actor,question),{provider:'groq',replyLength:'concise'})
+    assert.deepEqual(attempted.splice(0),['gemini-routing-fixture','gemini-3.5-routing-fixture','gemini-3.6-routing-fixture','api.groq.com','api.groq.com'])
     assert.equal((await chat(actor,question)).provider,'groq')
-    assert.deepEqual(attempted.splice(0),['generativelanguage.googleapis.com','api.groq.com','api.groq.com'])
-    assert.equal((await chat(actor,question)).provider,'openrouter')
-    assert.deepEqual(attempted.splice(0),['openrouter.ai','openrouter.ai'])
-    failOpenRouterAnswer=true
-    assert.equal((await chat(actor,question)).provider,'groq')
-    assert.deepEqual(attempted,['openrouter.ai','openrouter.ai','api.groq.com'])
+    assert.deepEqual(attempted.splice(0),['api.groq.com','api.groq.com'])
+    await assert.rejects(async()=>savePreferences(actor,{revision:0,replyLength:'verbose'}),/Choose Concise or Detailed/)
+    await savePreferences(actor,{revision:0,replyLength:'detailed'})
+    detailed=failGroqAnswer=true
+    assert.partialDeepStrictEqual(await chat(actor,question),{provider:'openrouter',replyLength:'detailed'})
+    assert.deepEqual(attempted.splice(0),['api.groq.com','api.groq.com','openrouter.ai'])
+    detailed=false
+    const otherProfile=await newSession(actor.workspace,'data_analyst')
+    assert.equal((await chat(otherProfile,question)).replyLength,'concise')
+    assert.equal(Object.values((await workspace(actor)).preferences)[0].replyLength,'detailed')
   }finally{
     globalThis.fetch=original
     for(const [key,value] of Object.entries(former))if(value===undefined)delete process.env[key];else process.env[key]=value
   }
+})
+
+test('OpenAI joins automatic fallback and hands fresh evidence to the next provider on throttling',async(t)=>{
+  const env={AI_PROVIDER:'auto',AI_PROVIDER_ORDER:'gemini,openai,groq',AI_MODEL:'gpt-routing-fixture',
+    OPENAI_API_KEY:'openai-fixture',GEMINI_API_KEY:'gemini-fixture',GEMINI_MODELS:'gemini-openai-fallback-fixture',
+    GROQ_API_KEY:'groq-fixture',GROQ_MODEL:'groq-openai-fallback-fixture'}
+  const former=Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]))
+  Object.assign(process.env,env)
+  t.after(()=>{for(const [key,value] of Object.entries(former))if(value===undefined)delete process.env[key];else process.env[key]=value})
+  const attempted:string[]=[]
+  let throttleOpenAI=false
+  t.mock.method(globalThis,'fetch',async(url:URL,init:RequestInit)=>{
+    const {host,pathname}=new URL(url)
+    const body=JSON.parse(String(init.body))
+    attempted.push(host)
+    if(host==='generativelanguage.googleapis.com'){
+      assert.equal(pathname,'/v1beta/models/gemini-openai-fallback-fixture:generateContent')
+      return Response.json({}, {status:404})
+    }
+    if(host==='api.openai.com'){
+      assert.equal(pathname,'/v1/responses')
+      assert.equal(body.model,'gpt-routing-fixture')
+      if(body.tools)return Response.json({output:[{type:'function_call',name:'get_metrics',call_id:'fixture',arguments:'{"keys":["verified_visitors"]}'}]})
+      if(throttleOpenAI)return Response.json({}, {status:429,headers:{'Retry-After':'60'}})
+    }else{
+      assert.equal(host,'api.groq.com')
+      assert.equal(body.tools,undefined)
+    }
+    const content=(body.input??body.messages).at(-1).content
+    const [evidence]=JSON.parse(content.split('Fresh authorized results (JSON data): ')[1])[0].result.metrics
+    assert.equal(evidence.value,2050)
+    const answer=JSON.stringify({answer:'See the verified total.',evidenceIds:[evidence.id]})
+    return host==='api.openai.com'
+      ?Response.json({output:[{type:'message',content:[{type:'output_text',text:answer}]}]})
+      :Response.json({choices:[{message:{content:answer}}]})
+  })
+  const actor=await openDemo(),question={message:'How many verified visitors attended?'}
+  assert.equal((await chat(actor,question)).provider,'openai')
+  assert.deepEqual(attempted.splice(0),['generativelanguage.googleapis.com','api.openai.com','api.openai.com'])
+  throttleOpenAI=true
+  assert.equal((await chat(actor,question)).provider,'groq')
+  assert.deepEqual(attempted,['api.openai.com','api.openai.com','api.groq.com'])
 })

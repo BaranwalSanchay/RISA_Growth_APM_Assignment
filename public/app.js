@@ -37,7 +37,7 @@ function resetChat(){
   state.chartContext=null
   chatFeedback('')
   chatAtEnd=true
-  Object.assign(state,{thread:'default',threads:[],messages:[],chatPins:[],chatPinRequest:null,chatText:'',chatError:'',chatLoadError:'',chatLoading:false,chatPending:null,chatMode:null,chatMethod:null})
+  Object.assign(state,{thread:'default',threads:[],messages:[],chatPins:[],chatPinRequest:null,chatReplyLengthRequest:null,chatText:'',chatError:'',chatLoadError:'',chatLoading:false,chatPending:null,chatMode:null,chatMethod:null})
   if(chat.open)chat.close()
   chat.replaceChildren()
 }
@@ -66,6 +66,8 @@ function renderChat({latest=false,focus=false}={}){
   const [header,transcript,footer]=template.content.children
   header.querySelector('.chat-feedback').replaceWith(chat.querySelector('.chat-feedback'))
   const pinned=header.querySelector('.chat-pins'),previousPins=chat.querySelector('.chat-pins')
+  const advanced=header.querySelector('.chat-advanced'),previousAdvanced=chat.querySelector('.chat-advanced')
+  if(advanced&&previousAdvanced?.open)advanced.open=true
   const pinScroll=previousPins?.querySelector('ul').scrollTop
   if(pinned&&previousPins?.open)pinned.open=true
   const before=Array.from(log.children),after=Array.from(transcript.children)
@@ -92,6 +94,8 @@ function renderChat({latest=false,focus=false}={}){
     if(selection)next?.setSelectionRange(...selection)
   }else if(active?.matches('.chat-thread-trigger')){
     chat.querySelector('.chat-thread-trigger')?.focus({preventScroll:true})
+  }else if(active?.matches('.chat-advanced > summary')){
+    advanced?.querySelector('summary')?.focus({preventScroll:true})
   }else if(control&&!active.isConnected){
     const next=Array.from(chat.querySelectorAll('[data-action-change],[data-action]')).find(node=>
       !node.disabled&&(node.dataset.actionChange??node.dataset.action)===control&&node.dataset.value===active.dataset.value)

@@ -28,7 +28,7 @@ function configuredProvider(selection:string,env:NodeJS.ProcessEnv):ProviderConf
     return {name:selection,key,model}
   }
   if(selection!=='openai'&&selection!=='gemini')return null
-  const model=env.AI_MODEL?.trim()||(selection==='gemini'?defaultGeminiModels[0]:'')
+  const model=selection==='gemini'?geminiModels(env)[0]:env.AI_MODEL?.trim()
   const key=(selection==='gemini'?env.GEMINI_API_KEY:env.OPENAI_API_KEY)?.trim()
   return key&&model?{name:selection,model,key}:null
 }
@@ -37,9 +37,9 @@ type Tool={name:string,description:string,parameters:Input}
 type Content={role:'user'|'model',parts:Input[]}
 type ChatToolCall={id:string,type:string,function:{name:string,arguments:string}}
 
-function geminiModels(defaultModel:string,env=process.env) {
-  const configured=env.GEMINI_MODELS?.split(',').map(model=>model.trim()).filter(model=>/^gemini-[a-z0-9-]+$/.test(model))
-  return [...new Set([defaultModel,...(configured?.length?configured:defaultGeminiModels)])]
+function geminiModels(env:NodeJS.ProcessEnv) {
+  const configured=env.GEMINI_MODELS?.split(',').map(model=>model.trim()).filter(model=>/^gemini-[a-z0-9.-]+$/.test(model))
+  return [...new Set(configured?.length?configured:defaultGeminiModels)]
 }
 
 export function providerOptions(env=process.env) {
@@ -57,33 +57,25 @@ export function providersForTurn(simple:boolean,env=process.env):ProviderConfig[
     return config?.name==='gemini'?geminiRoutes(config,simple,env):config?[config]:[]
   }
   const order=(env.AI_PROVIDER_ORDER?.trim()||'gemini,groq,cloudflare,openrouter').split(',').map(name=>name.trim())
-  const configured=[...new Set(order)].filter(name=>name!=='openai').flatMap(name=>{
+  return [...new Set(order)].flatMap(name=>{
     const config=configuredProvider(name,env)
+    if(config?.name==='gemini')return geminiRoutes(config,false,env)
     return config?[config]:[]
   })
-  const routes=configured.map(config=>config.name==='gemini'?geminiRoutes(config,simple,env)[0]:config)
-  const gemini=configured.find(config=>config.name==='gemini')
-  const alternate=gemini&&geminiRoutes(gemini,simple,env)[1]
-  if(alternate)routes.push(alternate)
-  return routes
 }
 
 export function availableProviders(routes:ProviderConfig[]) {
   if(!automaticProviderRouting())return routes
   const now=Date.now()
-  const candidates=routes.map(route=>({route,headroom:providerHeadroom(route,now)??0.8}))
-  return candidates.filter(row=>row.headroom>0).sort((left,right)=>
-    Number(left.route.name==='mistral')-Number(right.route.name==='mistral')||right.headroom-left.headroom).map(row=>row.route)
+  return routes.filter(route=>providerHeadroom(route,now)!==0)
 }
 export const automaticProviderRouting=()=>providerSelection(process.env)==='auto'
 export const providerHasCapacity=(route:ProviderConfig)=>!automaticProviderRouting()||providerHeadroom(route)!==0
 
 function geminiRoutes(config:ProviderConfig,simple:boolean,env:NodeJS.ProcessEnv) {
-  const models=geminiModels(config.model,env)
-  const lite=models.find(model=>model.endsWith('-flash-lite'))
-  const primary=simple&&lite?lite:config.model
-  const alternate=models.find(model=>model!==primary)
-  return [primary,...(alternate?[alternate]:[])].map(model=>({...config,model}))
+  const models=geminiModels(env)
+  const primary=(simple?models.find(model=>model.endsWith('-flash-lite')):undefined)??config.model
+  return [primary,...models.filter(model=>model!==primary)].map(model=>({...config,model}))
 }
 
 export class ProviderError extends Error {
@@ -280,7 +272,8 @@ export async function completeTurn(config:ProviderConfig,input:Input[],tools:Too
       ...(tools.length?{tools:tools.map(tool=>({type:'function',...tool,strict:false})),tool_choice:required?'required':'auto'}:{}),
       text:{format:{type:'json_schema',name:'campusfest_analysis',strict:true,schema:answerSchema}}})
   })
-  if(!response.ok)fail('The AI provider returned an error. Check the configured model and access, then retry.',502)
+  observeProviderResponse(config,response)
+  if(!response.ok)throw new ProviderError(response.status,required?'tool selection':tools.length?'tool follow-up':'structured answer',config.model,undefined,false,'OpenAI')
   const data=await response.json() as Input
   return Array.isArray(data.output)?data.output:[]
 }

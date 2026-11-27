@@ -14,7 +14,7 @@ CampusFest Growth Center is an attendee-growth analytics and planning applicatio
 | Explore new datasets | Upload XLSX, CSV, or flat-table JSON in Data Workspace. Review detected attendee workbooks or suggested mappings, then commit to refresh the dashboard. Explore unfamiliar data with bounded queries and compare versions with compatible definitions. Authorized users can archive or permanently delete uploaded versions. |
 | Plan and prioritize | Model attendance and capacity, compare base and stretch scenarios, test budget transfers and allocation constraints, and inspect experiment decisions against sample and guardrail thresholds. |
 | Manage execution | Track campaigns, tasks, goals, posted spend, and decisions in an editable growth plan. Authorized changes persist with an audit trail. |
-| Use Growth Copilot | Ask follow-ups, rename saved conversations, and pin answers for quick access. Choose from eight analytical modes. Configured providers use scoped analytics tools and evidence. Proposed changes require an authorized user to review and confirm them. |
+| Use Growth Copilot | Ask questions and follow-ups in Auto, rename saved conversations, and pin answers for quick access. Open Advanced to choose a mode or estimate method. Replies show their approach and scoped evidence. Proposed changes require an authorized user to review and confirm them. |
 | Personalize the workspace | Save widget order, density, named views, and appearance per profile and workspace. Choose from six themes or follow the device with System appearance. |
 
 ## Dataset
@@ -60,7 +60,7 @@ Open [the local dashboard](http://127.0.0.1:3000). A fresh browser starts an iso
 
 Copy [`.env.example`](.env.example) to `.env.local` if you haven't already. To use Gemini alone, set `AI_PROVIDER=gemini` and `GEMINI_API_KEY`. Gemini starts simple questions on Flash-Lite and more involved questions on Flash. Set `GEMINI_LOG_USAGE=1` to log Gemini's reported token counts.
 
-To share traffic across providers, set `AI_PROVIDER=auto` and add credentials for at least two providers. For example, keep `GEMINI_API_KEY`, add `GROQ_API_KEY`, and set `AI_PROVIDER_ORDER=gemini,groq`. Restart the app after updating `.env.local`. The default order is Gemini, Groq, Cloudflare Workers AI, and OpenRouter. The router uses only configured providers, compares available quota signals, and uses the configured order to break ties.
+For automatic fallback, set `AI_PROVIDER=auto` and add credentials for the providers you want to use. For example, keep `GEMINI_API_KEY`, add `GROQ_API_KEY`, and set `AI_PROVIDER_ORDER=gemini,groq`. Restart the app after updating `.env.local`. The default order is Gemini, Groq, Cloudflare Workers AI, and OpenRouter. The router follows the configured order and skips routes in cooldown or with exhausted quota. Gemini tries each distinct entry in `GEMINI_MODELS` in order, using the built-in list when the setting is blank.
 
 | Provider | What Copilot can check |
 | --- | --- |
@@ -71,9 +71,11 @@ To share traffic across providers, set `AI_PROVIDER=auto` and add credentials fo
 
 Local estimates reset when the app restarts and cover only this server's usage. When a provider hits a limit or becomes unavailable, Copilot can switch providers. If it has already gathered evidence, it can reuse that evidence to finish the answer without rerunning the tools. The provider and model appear for four seconds after the reply and remain available under **Reply details**.
 
-Use **Pin insight** to keep an answer in **Pinned insights** at the top of its conversation and in **Profile & Settings**. Open a pinned answer to read its text and evidence, or unpin it to remove it from both places.
+Start with **Auto**. A question can combine workflows, such as diagnosing a drop and previewing a budget transfer. Copilot can retry a missed lookup and flags answers with partial or unavailable evidence. Open an evidence card to inspect its calculation, source, and scope.
 
-Mistral requires billing and is available as an explicit opt-in. OpenAI is available in single-provider mode. Dashboard analytics, forecasting, and manual execution work without provider credentials. [Provider settings and quota details](docs/DEPLOYMENT.md#quota-aware-provider-routing)
+Choose **Concise** or **Detailed** under **Advanced** in Copilot. Detailed replies explain the calculation, evidence, and material assumptions when relevant. The app saves the choice per profile and workspace. Use **Pin insight** to keep an answer in **Pinned insights** at the top of its conversation and in **Profile & Settings**. Open a pinned answer to read its text and evidence, or unpin it to remove it from both places.
+
+OpenAI and Mistral are opt-in providers. To add OpenAI to automatic fallback, include `openai` in `AI_PROVIDER_ORDER` and set `OPENAI_API_KEY` and `AI_MODEL` to your OpenAI credentials and model name. Dashboard analytics, forecasting, and manual execution work without provider credentials. [Provider settings and quota details](docs/DEPLOYMENT.md#quota-aware-provider-routing)
 
 ## Try the application
 

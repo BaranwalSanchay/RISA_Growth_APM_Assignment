@@ -24,3 +24,8 @@ CREATE TABLE IF NOT EXISTS account_sessions (
   token_hash TEXT PRIMARY KEY REFERENCES sessions(token_hash) ON DELETE CASCADE,
   subject TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS historical_sources (
+  hash TEXT PRIMARY KEY,
+  bytes BYTEA NOT NULL
+);

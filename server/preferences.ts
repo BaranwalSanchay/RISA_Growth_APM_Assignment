@@ -11,7 +11,7 @@ import {dashboardFormats,dashboardWidgets} from './dashboard.ts'
 const profileDefaults=readJson('data/profile-defaults.json')
 const growthLayout=['kpis','trend','funnel','budget','efficiency','risks','campaigns','forecast','critical_tasks']
 export const widgetKeys=[...new Set<string>([...growthLayout,...Object.values(profileDefaults.roles).flat() as string[],...dashboardWidgets])]
-const defaultPrefs=(session:Identity)=>({revision:0,widgets:session.actor==='growth_lead'?growthLayout:profileDefaults.roles[session.actor] as string[],density:'comfortable',mode:'auto',method:'funnel',views:[],comparisons:[],chartViews:{},themeId:defaultTheme})
+const defaultPrefs=(session:Identity)=>({revision:0,widgets:session.actor==='growth_lead'?growthLayout:profileDefaults.roles[session.actor] as string[],density:'comfortable',mode:'auto',method:'funnel',replyLength:'concise',views:[],comparisons:[],chartViews:{},themeId:defaultTheme})
 const own=(state:Awaited<ReturnType<typeof workspace>>,session:Identity)=>{
   const saved=state.preferences[ownerKey(session)]
   return {...defaultPrefs(session),...saved,themeId:normalizeTheme(saved?.themeId)}
@@ -31,13 +31,16 @@ function filters(input:Input={}){
 }
 export function savePreferences(session:Identity,input:Input){
   const themeId=input.themeId
+  const replyLength=input.replyLength
   if(Object.hasOwn(input,'themeId')&&!validTheme(themeId))fail('Choose a supported dashboard theme')
+  if(Object.hasOwn(input,'replyLength')&&replyLength!=='concise'&&replyLength!=='detailed')fail('Choose Concise or Detailed replies')
   return mutate(session,state=>{
     const before=own(state,session)
     if(input.revision!==before.revision)fail('Preferences changed. Reload the profile and retry.',409)
     let after:Input={...before}
     if(validTheme(themeId))after.themeId=themeId
-    else if(input.reset)after={...defaultPrefs(session),views:before.views,themeId:before.themeId,comparisons:before.comparisons??[]}
+    else if(replyLength!==undefined)after.replyLength=replyLength
+    else if(input.reset)after={...defaultPrefs(session),views:before.views,themeId:before.themeId,replyLength:before.replyLength,comparisons:before.comparisons??[]}
     else if(input.comparisonAction==='save'){
       const {left,right}=input
       if([left,right].some(id=>!['historical','plan'].includes(id)&&!state.datasets.some(row=>row.id===id&&!row.archived)))fail('Choose available dataset versions in your workspace')

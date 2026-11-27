@@ -335,6 +335,12 @@ button.primary,.primary{color:var(--gc-on-accent);border-color:var(--gc-accent)}
 .chat-mark{width:34px;height:34px;flex:none;display:grid;place-items:center;background:var(--soft-accent);color:var(--blue);border-radius:10px}
 .chat-controls{display:flex;gap:8px;align-items:end;margin-top:7px}
 .chat-controls .field{flex:1}
+.chat-turn-controls select{width:100%;min-width:0}
+.chat-turn-controls [hidden]{display:none}
+.chat-advanced{margin-top:8px}
+.chat-advanced>summary{cursor:pointer;font-size:.875rem}
+.chat-active-mode{margin-inline-start:8px}
+.chat-approach{font-size:.875rem}
 .chat-controls button{flex:none}
 .chat-controls .icon-button{display:grid;place-items:center}
 .chat-thread-menu{position:relative;min-width:0}

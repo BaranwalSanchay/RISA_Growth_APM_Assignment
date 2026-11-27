@@ -1,6 +1,28 @@
 
 # Evaluation results
 
+## Free hosting preparation
+
+On 27 November 2026, `npm.cmd test` passed 51 tests, `npm.cmd run build` passed, and `npm.cmd run test:browser` passed. Startup checks rejected a missing database URL, an HTTP origin, and a missing evaluator code. The seed command rejected a missing database URL. A local HTTP smoke check verified the public landing page and health route, evaluator authentication, secure HTTP-only cookies, unauthenticated workbook denial, authenticated source checksum, and the absence of an environment-file route.
+
+The Docker daemon was unavailable. The Render deploy and PostgreSQL/TLS smoke test are pending authenticated hosting access and a hosted database. The preparation work used no provider credentials.
+
+## Copilot Auto and evidence coverage
+
+On 27 November 2026, `npm.cmd test` passed 51 tests and `npm.cmd run build` passed. Mocked provider transport verified that Auto can combine a diagnosis and a budget scenario without offering a draft tool. A reply that cited a valid evidence ID for the wrong IST cutoff triggered a broader read-only lookup. When the second lookup missed, the reply disclosed the date gap and withheld the out-of-scope figure.
+
+`npm.cmd run test:browser` passed. Copilot opened with Advanced collapsed and Auto selected on a fresh profile. The suite checked reply length after reload, sending, follow-ups, and pinned answers. The desktop Overview axe scan reported zero violations. Copilot captures are in `test-results/copilot-conversation-<width>.png` for 1440, 1024, and 390 pixels.
+
+`npm.cmd run test:themes` passed the available theme checks. Its optional legacy CSV fixture was absent. The attendee-pack browser phase passed across all six workbooks. The first workbook run found that the reply omitted the missing venue and track inputs and that the draft gate rejected an explicit request phrased as “Prepare the approved task.” After both fixes, `node tests/attendee-pack.mjs --phase=dashboard` passed, including cancellation and confirmation, and `node tests/attendee-pack.mjs --phase=chat` passed all 66 scripted questions.
+
+`npm.cmd run eval:provider` reached the local app but stopped on the first chat request with HTTP 502. The execution environment denied outbound provider connections, so real-model response quality remains unverified. Deterministic coverage checks apply to explicit ISO date ranges, recognized campaign and metric names, and supported breakdowns. Other phrasing relies on the model's evidence-gap signal and the server's evidence-ID validation.
+
+## Copilot reply length and automatic fallback
+
+The follow-up routing change passed `npm.cmd run build` and all 49 tests in `npm.cmd test`. Mocked transport verified that OpenAI could answer after Gemini failed, and that Groq could finish using the same evidence when OpenAI was throttled. Gemini used the configured `GEMINI_MODELS` list while `AI_MODEL` held an OpenAI model.
+
+On 27 November 2026, `npm.cmd test` passed all 48 tests. Mocked provider responses verified three ordered Gemini attempts before Groq, cooldown skipping, and an OpenRouter fallback that reused fresh evidence collected through Groq. The tests also verified the Concise and Detailed instructions and isolation between profiles. `npm.cmd run test:browser` passed, including saving Detailed in Copilot and checking it after reload. Provider fallback was verified with mocked responses.
+
 ## Sidebar name and group dividers
 
 On 26 November 2026, `npm.cmd run test:browser` verified both dividers at five viewport sizes and reproduced a demo bootstrap response without a display name. The sidebar and Workspace identity both displayed Sanchay Baranwal. In a 1450 × 686 Graphite Pro render, `npm.cmd run test:themes` confirmed the active profile button sat at the viewport bottom, the document had no horizontal overflow, and the open menu passed the WCAG-tagged axe scan. The captures are `test-results/themes/graphite-sidebar-settings.png` and `test-results/themes/graphite-sidebar-profile.png`. The production build and all 48 automated tests passed.

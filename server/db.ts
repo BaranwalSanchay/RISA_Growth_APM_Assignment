@@ -18,7 +18,7 @@ async function connect(): Promise<Database> {
   if (process.env.DATABASE_URL) {
     const moduleName = 'pg'
     const {Pool} = (await import(moduleName)).default
-    const pool = new Pool({connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000, max: 8})
+    const pool = new Pool({connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000, max: 8, allowExitOnIdle: true})
     const translated = (sql: string) => { let index = 0; return sql.replace(/\?/g, () => '$' + (++index)) }
     await pool.query(schema)
     return {

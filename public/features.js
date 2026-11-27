@@ -354,25 +354,33 @@ async function forecastForm(name,values,node,state,h){
 
 
 const aiModes=['auto','analyze','diagnose','forecast','what_if','optimize','experiment','execute']
+const modeLabel=mode=>mode==='what_if'?'What-if':title(mode)
+const replyModes=row=>(row.workflows?.length?row.workflows:[row.mode]).filter(Boolean).map(modeLabel).join(' + ')
 function messageEvidence(item){
   const values=item.rows
-  const cols=values?.length?Object.keys(values[0]):[]
-  return '<details class="data-alt"><summary>'+esc(item.label)+(item.value!==undefined?' · '+esc(item.unit==='ratio'?percent(item.value):item.unit==='INR'?money(item.value):number(item.value)):'')+'</summary><p>'+esc(item.formula)+'</p><p>'+esc(item.source)+' · revision '+item.revision+' · '+esc(dateLabel(item.scope?.asOf))+'</p>'+
+  const cols=[...new Set(values?.flatMap(row=>Object.keys(row))??[])]
+  const scope=[item.scope?.from&&'From '+dateLabel(item.scope.from),item.scope?.asOf&&'Through '+dateLabel(item.scope.asOf),
+    item.scope?.campaign&&'Campaign '+item.scope.campaign,item.scope?.track&&'Track '+item.scope.track].filter(Boolean).join(' · ')
+  const provenance=[item.source,item.version!=null&&'Dataset version '+item.version,item.revision!=null&&'Revision '+item.revision].filter(Boolean).join(' · ')
+  return '<details class="data-alt"><summary>'+esc(item.label)+(item.value!==undefined?' · '+esc(item.unit==='ratio'?percent(item.value):item.unit==='INR'?money(item.value):number(item.value)):'')+'</summary><p>'+esc(item.formula)+'</p><p>'+esc(provenance)+'</p>'+
+    (scope?'<p>'+esc(scope)+'</p>':'')+
     (cols.length?simpleTable(cols.map(key=>esc(title(key))),values.map(row=>cols.map(key=>esc(typeof row[key]==='number'?number(row[key]):row[key]??'—'))),item.label):
       item.denominator!=null?simpleTable(['Numerator','Denominator'],[[esc(number(item.numerator)),esc(number(item.denominator))]]):'')+'</details>'
 }
 function staleMessage(row,state){
   const data=state.data
-  return row.datasetId!==data.datasetId||row.revision!==data.revision||['asOf','from','campaign'].some(key=>(row.scope?.[key]??'')!==(data.scope[key]??''))
+  return row.datasetId!==data.datasetId||row.revision!==data.revision||['asOf','from','campaign','track'].some(key=>(row.scope?.[key]??'')!==(data.scope[key]??''))
 }
 const providerNames={gemini:'Gemini',openai:'OpenAI',groq:'Groq',mistral:'Mistral',openrouter:'OpenRouter',cloudflare:'Cloudflare Workers AI'}
 function replyDetails(row){
-  return [row.mode?title(row.mode):'',methodLabels[row.method],providerNames[row.provider]??row.provider,row.model].filter(Boolean).join(' · ')
+  return [replyModes(row),methodLabels[row.method],providerNames[row.provider]??row.provider,row.model].filter(Boolean).join(' · ')
 }
 function chatMessage(row,state){
   const assistant=row.role==='assistant'
   const pinned=state.chatPins?.some(pin=>pin.id===row.id)
-  return '<article class="message '+(assistant?'assistant':'user')+'"'+(row.pending?' data-sending':row.id?' data-message-id="'+esc(row.id)+'"':'')+'><div class="message-meta row"><strong>'+(assistant?'Growth Copilot':'You')+'</strong>'+(assistant&&state.data&&staleMessage(row,state)?cap('Earlier context','warn'):'')+'</div><p class="message-text">'+esc(row.text)+'</p>'+
+  const approach=assistant?[replyModes(row),methodLabels[row.method]].filter(Boolean).join(' · '):''
+  return '<article class="message '+(assistant?'assistant':'user')+'"'+(row.pending?' data-sending':row.id?' data-message-id="'+esc(row.id)+'"':'')+'><div class="message-meta row"><strong>'+(assistant?'Growth Copilot':'You')+'</strong>'+(approach?'<span class="chat-approach">'+esc(approach)+'</span>':'')+(assistant&&state.data&&staleMessage(row,state)?cap('Earlier context','warn'):'')+
+    (assistant&&row.needsMoreEvidence?cap(row.evidence?.some(ref=>ref.value!=null||ref.rows?.length)?'Partial evidence':'Evidence unavailable','warn'):'')+'</div><p class="message-text">'+esc(row.text)+'</p>'+
     (row.evidence??[]).map(messageEvidence).join('')+(row.charts??[]).map(chart=>{
       const catalog=(row.datasetId===state.data?.datasetId?state.data.campaignOptions:[])??[]
       const rows=chart.rows.map(mark=>({...mark,id:catalog.find(item=>item.name===mark.name)?.id??mark.name}))
@@ -404,6 +412,7 @@ function conversationMenu(threads,active,busy){
 export function chatMarkup(state){
   const d=state.data, available=state.boot.ai
   const mode=state.chatMode??state.prefs?.mode??'auto', method=state.chatMethod??state.prefs?.method??'funnel'
+  const replyLength=state.chatReplyLengthRequest?.value??state.prefs?.replyLength??'concise'
   const busy=Boolean(state.chatLoading||state.chatPending), composing=available&&d&&!state.chatLoadError
   const messages=state.messages.map(row=>chatMessage(row,state)).join('')
   const threads=state.threads??[]
@@ -414,7 +423,10 @@ export function chatMarkup(state){
     '<div class="chat-controls">'+conversationMenu(threads,active,busy)+
     (active?'<button type="button" class="icon-button" data-action="rename-chat" aria-label="Rename conversation" title="Rename conversation" '+(busy?'disabled':'')+'>'+icon('edit')+'</button>':'')+
     '<button type="button" data-action="chat-new" '+(busy?'disabled':'')+'>New chat</button></div>'+
-    '<div class="chat-controls"><label class="field"><span id="chat-mode-label">Mode</span><select aria-labelledby="chat-mode-label" data-action-change="chat-mode">'+opts(aiModes,mode)+'</select></label><label class="field"><span id="chat-method-label">Method</span><select aria-labelledby="chat-method-label" data-action-change="chat-method">'+Object.entries(methodLabels).map(([key,label])=>option(key,label,method)).join('')+'</select></label></div>'+
+    '<details class="chat-advanced"><summary>Advanced<span class="chat-active-mode">'+esc(modeLabel(mode))+'</span></summary>'+
+    '<div class="chat-controls chat-turn-controls"><label class="field">Mode<select data-action-change="chat-mode">'+aiModes.map(key=>option(key,modeLabel(key),mode)).join('')+'</select></label>'+
+    '<label class="field"'+(['auto','forecast','what_if'].includes(mode)?'':' hidden')+'>Estimate method<select data-action-change="chat-method">'+Object.entries(methodLabels).map(([key,label])=>option(key,label,method)).join('')+'</select></label>'+
+    '<label class="field">Reply length<select data-action-change="chat-reply-length" '+(!state.prefs||state.chatReplyLengthRequest?'disabled':'')+'>'+opts(['concise','detailed'],replyLength)+'</select></label></div></details>'+
     '<span id="chat-pin-help" class="visually-hidden">Pinned answers stay at the top of this conversation and appear in Profile &amp; Settings.</span>'+
     (pins.length?pinnedInsightList(pins):'')+
     '<div class="chat-feedback" role="status"></div></header>'+
@@ -426,7 +438,7 @@ export function chatMarkup(state){
     '<footer class="chat-footer">'+(state.chartContext?'<div class="split notice"><span>Attached chart · '+esc(d?.charts[state.chartContext.key]?.title??'Previous scope')+'</span>'+
       action('chart-detach','Remove chart','','quiet')+'</div>':'')+(state.chatError?'<p class="notice error" role="alert">'+esc(state.chatError)+'</p>':'')+
     (!available?'<p class="notice">AI unavailable. Configure an AI provider on the server. Analytics and scenario tools remain available.</p>':composing?
-      '<form class="chat-composer" data-form="chat"><label class="field">'+(messages?'Ask a follow-up':'Ask about this workspace')+'<textarea name="message" rows="2" maxlength="3000" required '+(busy?'readonly ':'')+'placeholder="'+(messages?'Continue this conversation…':'Ask a question about the current dataset…')+'">'+'\n'+esc(state.chatText??'')+'</textarea></label><button class="primary" type="submit" '+(busy?'disabled':'')+'>'+icon('send')+'Send</button></form>':'')+'</footer>'
+      '<form class="chat-composer" data-form="chat"><label class="field">'+(messages?'Ask a follow-up':'Ask about this workspace')+'<textarea name="message" rows="2" maxlength="3000" required '+(busy?'readonly ':'')+'placeholder="'+(messages?'Continue this conversation…':'Ask a question about the current dataset…')+'">'+'\n'+esc(state.chatText??'')+'</textarea></label><button class="primary" type="submit" '+(busy||state.chatReplyLengthRequest?'disabled':'')+'>'+icon('send')+'Send</button></form>':'')+'</footer>'
 }
 async function chatAction(name,value,button,state,h){
   if(name==='load-chat'||name==='chat-thread'||name==='chat-new'){
@@ -458,7 +470,34 @@ async function chatAction(name,value,button,state,h){
     return true
   }
   if(name==='chat-mode'||name==='chat-method'){
-    state[name==='chat-mode'?'chatMode':'chatMethod']=value;return true
+    state[name==='chat-mode'?'chatMode':'chatMethod']=value
+    if(name==='chat-mode')h.renderChat()
+    return true
+  }
+  if(name==='chat-reply-length'){
+    if(!state.prefs||state.chatReplyLengthRequest)return true
+    const boot=state.boot,request={value},revision=state.prefs.revision
+    state.chatReplyLengthRequest=request
+    const composer=h.chat.querySelector('[type="submit"]')
+    button.disabled=true
+    if(composer)composer.disabled=true
+    try{
+      const saved=await h.api('preferences',{data:{replyLength:value,revision}})
+      if(boot===state.boot&&saved.revision>=(state.prefs?.revision??-1))state.prefs=saved
+    }catch(error){
+      if(error.status===409){
+        const prefs=await h.api('preferences').catch(()=>null)
+        if(boot===state.boot&&prefs&&prefs.revision>=(state.prefs?.revision??-1))state.prefs=prefs
+      }
+      if(state.chatReplyLengthRequest===request)h.chatFeedback('Reply length could not be saved. '+error.message)
+    }finally{
+      if(state.chatReplyLengthRequest===request){
+        state.chatReplyLengthRequest=null
+        button.disabled=false
+        h.renderChat()
+      }
+    }
+    return true
   }
   if(name==='suggest'){
     const compose=h.chat.querySelector('textarea')
@@ -519,7 +558,7 @@ async function chatForm(name,values,node,state,h){
   }
   if(name!=='chat')return false
   const message=values.message?.trim()
-  if(!message||state.chatPending||state.chatLoading)return true
+  if(!message||state.chatPending||state.chatLoading||state.chatReplyLengthRequest)return true
   const d=state.data,thread=state.thread,identity=state.identityRevision
   const chartContext=state.chartContext
   if(chartContext&&d.charts[chartContext.key]?.id!==chartContext.id){
