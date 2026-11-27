@@ -58,7 +58,7 @@ const queryScope=(params:URLSearchParams)=>Object.fromEntries(['asOf','from','ca
 route('GET','/api/bootstrap',async({session})=>{
   const state=await workspace(session)
   const publicDemo=isPublicDemo(session)
-  const aiProvider=publicDemo?null:providerOptions()
+  const aiProvider=providerOptions()
   return {actor:session.actor,displayName:profileDisplayName(session),active:state.active,revision:state.revision,datasets:[{id:'historical',name:'CampusFest 2025',version:1},{id:'plan',name:'Growth plan',version:1},...state.datasets.map(({id,name,version,mappingVersion,fork,archived,hash,mapping})=>({id,name,version,mappingVersion,fork,archived,uploaded:hash!=='historical',historical:hash==='historical'||mapping.grain==='attendee'}))], ai:Boolean(aiProvider),aiProvider,publicDemo,templates,strategy,membership:session.subject?'account':'isolated_demo',accountLogin:loginEnabled(),realtime:realtimeEnabled}
 })
 route('GET','/api/workspace/revisions',({res,session})=>streamWorkspaceRevisions(res,session,()=>hasMembership(session)))
@@ -74,11 +74,12 @@ route('GET','/api/diagnosis',async({session,url})=>{
 })
 route('POST','/api/activate',async({session,req})=>activateDataset(session,(await json(req)).id))
 route('GET','/api/source',async({session,url,res})=>{
-  if(isPublicDemo(session)) fail('Source downloads require evaluator access',403)
   const id=url.searchParams.get('dataset')||'historical'
-  if(id==='historical') return download(res,source.bytes,'Attendee Dataset.xlsx')
-  const dataset=findDataset(await workspace(session),id)
-  if(dataset.hash==='historical') return download(res,source.bytes,'Attendee Dataset.xlsx')
+  const dataset=id==='historical'?null:findDataset(await workspace(session),id)
+  if(!dataset||dataset.hash==='historical'){
+    if(isPublicDemo(session)) fail('The original workbook is private',403)
+    return download(res,source.bytes,'Attendee Dataset.xlsx')
+  }
   const file=await readUpload(session,dataset.hash)
   return download(res,file.bytes,file.name)
 })
@@ -141,20 +142,17 @@ const server=http.createServer(async(req,res)=>{
       token(account.token)
       return reply(res,200,{actor:account.actor})
     }
-    const evaluatorRequested=url.searchParams.get('evaluator')==='1'
-    if(url.pathname==='/api/bootstrap'&&(!session||(evaluatorRequested&&isPublicDemo(session)))) {
+    if(!session&&url.pathname==='/api/bootstrap') {
       if(process.env.DEMO_DISABLED==='1') fail('Sign in to open your workspace',401)
       limit('demo:'+req.socket.remoteAddress,30,600000)
       const required=process.env.DEMO_ACCESS_KEY
       const supplied=req.headers['x-demo-access-key']
-      const guest=publicDemoEnabled&&!evaluatorRequested
-      if(!guest&&(required||publicDemoEnabled)&&(!required||typeof supplied!=='string'||!matchesSecret(supplied,required))) fail('Enter the evaluator access code',401)
-      session=await openDemo('growth_lead',guest)
+      if(!publicDemoEnabled&&required&&(typeof supplied!=='string'||!matchesSecret(supplied,required))) fail('Enter the evaluator access code',401)
+      session=await openDemo('growth_lead',publicDemoEnabled)
       token(session.token)
     }
     if(!session) fail('Open a workspace first',401)
     limit('workspace:'+session.workspace,240,60000)
-    if(isPublicDemo(session)&&method==='POST'&&(url.pathname==='/api/chat'||url.pathname==='/api/upload'||url.pathname==='/api/upload/commit')) fail('This action requires evaluator access',403)
     if(url.pathname==='/api/chat'&&method==='POST') limit('ai:'+session.workspace,12,60000)
     if(url.pathname==='/api/upload'&&method==='POST') limit('upload:'+session.workspace,8,60000)
     const result=await handler!({req,res,url,session,token})

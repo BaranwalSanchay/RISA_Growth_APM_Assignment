@@ -33,9 +33,9 @@ The [Render Blueprint](../render.yaml) selects a single Free Docker web service 
 
 1. Create a dedicated Neon Free database. Set `DATABASE_URL` in your shell or an ignored local `.env.hosted` file. Use the provider's server connection URI with `sslmode=verify-full`.
 2. Run `node --env-file-if-exists=.env.hosted scripts/seed-hosted.ts` from the repository root. This checks the local workbook against its manifest and inserts the verified bytes into private PostgreSQL storage. The command is safe to rerun. The hosted app reads and verifies the exact same workbook at startup. Keep `data/raw` out of the Git repository and Docker image.
-3. Connect Render to the private code repository and create a Blueprint from `render.yaml`. Supply the database connection string in the Blueprint prompt. Render generates `DEMO_ACCESS_KEY` and provides the HTTPS origin through `RENDER_EXTERNAL_URL`. For a custom domain, set `APP_ORIGIN` to its exact HTTPS origin. The hosted entry point enables secure cookies and listens on the service port.
+3. Connect Render to the private code repository and create a Blueprint from `render.yaml`. Supply the database connection string in the Blueprint prompt. Render provides the HTTPS origin through `RENDER_EXTERNAL_URL`. For a custom domain, set `APP_ORIGIN` to its exact HTTPS origin. The hosted entry point enables secure cookies and listens on the service port.
 4. Add `DATABASE_URL_UNPOOLED`, `NEON_REALTIME_URL` and `NEON_REALTIME_SECRET` as private Render environment variables if Neon supplied them. To enable Copilot, add the selected providers' settings as private environment variables too. Provider requests consume each provider's quota and can incur charges on billed provider accounts. Keep Copilot unconfigured or use provider accounts with a hard free-tier limit if zero spend is required. [Render environment variables](https://render.com/docs/configure-environment-variables)
-5. Once `/health` returns ready, open the assigned HTTPS URL in a fresh browser. The Blueprint sets `PUBLIC_DEMO=1`, so the root URL opens an isolated demo directly. Confirm that replay and planning work. Open `/?evaluator=1` to verify evaluator sign-in and protected features. Share the public URL freely and send the evaluator code privately.
+5. Once `/health` returns ready, open the assigned HTTPS URL in a fresh browser. The Blueprint sets `PUBLIC_DEMO=1`, so the root URL opens an isolated workspace directly with the dashboard and configured Copilot. The historical workbook remains in private storage.
 
 ## Hosted evaluator with a private file mount
 
@@ -79,4 +79,4 @@ The system manages simulated records only. Venue occupancy, guardian consent and
 
 ## Deployment status
 
-The [public evaluator link](https://campusfest-growth-center-dcp0.onrender.com) runs on one Render Free Docker service. Enter the evaluator code to open an isolated workspace. For this deployment, the code is saved as `DEMO_ACCESS_KEY` in the Git-ignored `.env.hosted` file. The deployed commit is `3ca9c01`. The HTTPS health route, fresh-browser flow, historical workbook hash, Neon Realtime refresh and demo reset passed. Copilot is configured with the OpenRouter free route. A live model response was not verified.
+The [public dashboard](https://campusfest-growth-center-dcp0.onrender.com) runs on one Render Free Docker service. Visitors open an isolated workspace directly. Copilot is configured with the OpenRouter free route. The original workbook remains private.

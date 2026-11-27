@@ -182,8 +182,7 @@ function render(){
   renderChat()
 }
 async function bootstrap(headers){
-  const evaluator=new URLSearchParams(location.search).get('evaluator')==='1'
-  state.boot=await api('bootstrap'+(evaluator?'?evaluator=1':''),{headers})
+  state.boot=await api('bootstrap',{headers})
   state.prefs=await api('preferences').catch(error=>error.status===404?null:Promise.reject(error))
   adoptAppearance(state)
   shell()

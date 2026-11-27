@@ -8,7 +8,7 @@ function configureHosting() {
   if (!origin || origin.protocol !== 'https:' || configuredOrigin !== origin.origin) {
     throw new Error('The hosted origin must be an HTTPS origin without a path')
   }
-  if (process.env.DEMO_DISABLED !== '1' && (process.env.DEMO_ACCESS_KEY?.length ?? 0) < 24) {
+  if (process.env.DEMO_DISABLED !== '1' && process.env.PUBLIC_DEMO !== '1' && (process.env.DEMO_ACCESS_KEY?.length ?? 0) < 24) {
     throw new Error('Set a DEMO_ACCESS_KEY of at least 24 characters for hosted evaluator access')
   }
   process.env.APP_ORIGIN = origin.origin
