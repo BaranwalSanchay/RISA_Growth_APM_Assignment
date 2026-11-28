@@ -1,51 +1,117 @@
 # CampusFest Growth Center V2
 
-CampusFest Growth Center is an attendee-growth analytics and planning application built for [RISA Growth APM Challenge A](sources/RISA%20Growth%20APM%20Assignment.pdf). It lets a growth team replay a campus event, identify funnel losses, compare budget and attendance scenarios, and turn decisions into tracked campaigns and tasks.
+**RISA Growth APM Assignment · Challenge A: Attendee Growth · Delhi**
 
-[Run locally](#run-locally) · [Dataset](#dataset) · [Try the application](#try-the-application) · [Evaluation results](docs/EVAL_RESULTS.md) · [Contributor context](CONTEXT.md)
+CampusFest Growth Center Dashboard helps a festival growth team turn outreach into **verified analysis and insights**. It combines a dated replay of the supplied CampusFest 2025 dataset, an editable eight-week growth plan, campaign and task management, and an embedded AI Chatbot. The strategic question is where to spend ₹300,000 to attract 3,000 visitors in the base case and reach 4,000 in the stretch case.
+
+[Open the live dashboard](https://campusfest-growth-center-dcp0.onrender.com) · [Assignment brief](sources/RISA%20Growth%20APM%20Assignment.pdf) · [Evaluator walkthrough](#evaluator-walkthrough) · [Run locally](#run-locally) · [Test evidence](#verification-and-limitations)
+
+The public demo opens an isolated workspace in a fresh browser. Use the dataset selector to move between **CampusFest 2025** and **Growth plan**. More datasets can be added to be analysed.
 
 ![CampusFest dashboard on 20 April 2025, showing key metrics, the attendance trend, and the attendee funnel](docs/images/dashboard-overview.png)
 
-## What you can do
+## 1. Growth strategy
 
-| Workflow | Capability |
+### Why Delhi and who to reach
+
+Delhi matches the supplied festival setting and provides a practical route to student groups through campus societies and ambassadors. The University of Delhi lists more than 90 colleges, and Delhi Metro's network gives the event team a way to evaluate venue access across the city. These sources establish the channel opportunity and transport context. The plan's outreach volumes are campaign assumptions. [University of Delhi student welfare](https://dsw.du.ac.in/) · [Delhi Metro network map](https://new.delhimetrorail.com/en/network_map)
+
+| Audience | Why prioritize it | How the plan reaches it |
+| --- | --- | --- |
+| College students in Delhi and nearby campuses | Societies and ambassadors can recruit groups and give the team a contact at each participating campus. | College partnerships and referral squads run with club-level registration targets. |
+| Senior-school students | A structured innovation activity gives schools a reason to participate. Approval, guardian consent and supervision limit the pilot's scale. | Recruit through school coordinators and track aggregate acceptance and consent. |
+| Registered students who may miss the event | They have already entered the funnel. A reminder and RSVP workflow can test whether more of them attend. | Compare verified show-up in a randomized holdout. |
+| Students outside partner groups | Targeted digital can reach additional pockets of interest and can be capped quickly when cost rises. | Run a limited pilot and review qualified registrations and projected cost per attendee. |
+
+### Target model and assumptions
+
+The plan runs for **eight weeks** with a **₹300,000** marketing cap. The provisional cap of **4,000 unique visitors** assumes two day allocations of 2,000 with distinct visitors, subject to venue occupancy, supervision and admission rules.
+
+| Funnel input or result | Base | Stretch |
+| --- | ---: | ---: |
+| Reported campaign reach | 800,000 | 900,000 |
+| Registrations | 3,500 | 4,500 |
+| Registrations ÷ reported reach | 0.44% | 0.50% |
+| Verified visitor target | **3,000** | **4,000** |
+| Visitor target ÷ registrations | 85.71% | 88.89% |
+| Budget at full allocation | ₹300,000 | ₹300,000 |
+| Budget ÷ registrations | ₹85.71 | ₹66.67 |
+| Budget ÷ visitor target | ₹100.00 | ₹75.00 |
+
+Reported reach can include repeat exposure. The reach ratio measures registrations against that reported volume. The visitor-target ratio is a gross planning yield and equals the required registered show-up rate when the forecast assumes zero walk-ins.
+
+The forecast multiplies projected registrations by the assumed registered show-up rate, adds estimated unique walk-ins, and applies the capacity cap. At the historical 68.75% show-up rate and with zero walk-ins, the base registration volume produces about **2,406 visitors** and the stretch volume produces about **3,094**. That leaves gaps of about **594** and **906** respectively. [Strategy and forecast assumptions](specs/03-strategy-decisions.md) · [Plan inputs](data/strategy-defaults.json)
+
+### Five ranked bets and their decision gates
+
+The prioritization score is **base contribution × confidence ÷ budget in thousands of rupees**. Confidence is a planning input. Higher scores favor bets with greater expected contribution per ₹1,000 after accounting for uncertainty.
+
+| Rank and bet | Budget | Base / stretch contribution | Confidence / score | Timing | Leading indicator and decision |
+| --- | ---: | ---: | ---: | --- | --- |
+| 1. Referral squads | ₹35,000 | 450 / 600 | 75% / 9.64 | Weeks 3–8 | After 50 eligible invites, scale at ≥20% invite-to-registration and projected CPA ≤₹80. Stop below 10% or above ₹120 CPA. Otherwise change the incentive. |
+| 2. Show-up engine | ₹45,000 | 500 / 650 recovered | 70% / 7.78 | Weeks 5–8 | With a mature randomized holdout and at least 50 per arm, scale at ≥10 percentage points of verified show-up lift, change at 5 to <10 points, and stop the paid add-on below 5. Use RSVP as an early signal. |
+| 3. College clubs and ambassadors | ₹110,000 | 1,000 / 1,400 | 80% / 7.27 | Weeks 1–8 | After two weeks, scale at ≥25 confirmed registrations per active club, revise at 15 to <25, and pause below 15. |
+| 4. School innovation league | ₹45,000 | 450 / 650 | 65% / 6.50 | Weeks 1–7 | After at least five eligible observations, scale at ≥30% acceptance and ≥80% guardian consent with supervision. Pause below 15% acceptance. Stop if consent falls below 60% or the team records that supervision is unavailable. |
+| 5. Targeted digital | ₹65,000 | 600 / 700 | 50% / 4.62 | Weeks 2–8 | After 50 qualified registrations, scale at projected CPA ≤₹120 and stop above ₹180. Adjust creative or targeting in between. |
+
+The portfolio assigns ₹300,000 across all five bets. The four acquisition bets contribute a modeled **2,500 base / 3,350 stretch** visitors. The show-up program contributes a further **500 / 650** only if those visitors would otherwise have been absent. A forecast that already includes the expected show-up lift has already counted that recovery.
+
+Prioritize referrals, show-up and campus partnerships. Keep school outreach at pilot scale until consent and supervision are in place. Cap paid digital and consider reallocating up to ₹30,000 when it misses its gate and the receiving bet has evidence, available capacity and budget room. Broad celebrity promotion and outdoor advertising are outside the chosen portfolio because the plan favors channels with measurable registration and attendance outcomes.
+
+The **Experiments & Decision Center** records arm sizes, maturity, lift and guardrails. Missing observations or undersized samples produce **Insufficient evidence**. Hard guardrail breaches take precedence. Historical campaign costs and before/after comparisons are observational. [Experiment policy and constraints](specs/03-strategy-decisions.md) · [Estimation methods](specs/08-analytical-modes.md)
+
+For example, the historical comparison shows **₹273.53** per verified attendee for Paid Social and **₹80.52** for College Partnerships. The what-if model estimates about **131 additional visitors** on a ₹15,000 shift before capacity and other constraints, using ₹15,000 × (1 ÷ recipient CPA − 1 ÷ donor CPA). This assumes the historical averages hold on the next rupee spent. A pilot would test that assumption before the team committed a larger transfer. [Reallocation reconciliation](docs/EVAL_RESULTS.md#original-reconciliation)
+
+## 2. What the product delivers
+
+| Assignment requirement | Where to verify it |
 | --- | --- |
-| Analyze growth | Replay dated targets, registrations, attendance, and spend. Filter by campaign and date, inspect KPI evidence, and explore trends, funnels, cohorts, and campaign cost charts with keyboard and pointer controls. |
-| Explore new datasets | Upload XLSX, CSV, or flat-table JSON in Data Workspace. Review detected attendee workbooks or suggested mappings, then commit to refresh the dashboard. Explore unfamiliar data with bounded queries and compare versions with compatible definitions. Authorized users can archive or permanently delete uploaded versions. |
-| Plan and prioritize | Model attendance and capacity, compare base and stretch scenarios, test budget transfers and allocation constraints, and inspect experiment decisions against sample and guardrail thresholds. |
-| Manage execution | Track campaigns, tasks, goals, posted spend, and decisions in an editable growth plan. Authorized changes persist with an audit trail. |
-| Use AI Chatbot | Ask questions and follow-ups in Auto, rename saved conversations, and pin answers for quick access. Open Advanced to choose a mode or estimate method. Replies show their approach and scoped evidence. Proposed changes require an authorized user to review and confirm them. |
-| Personalize the workspace | Save widget order, density, named views, and appearance per profile and workspace. Choose from six themes or follow the device with System appearance. |
+| **Measure performance** | Executive Overview, Funnel & Conversion, Marketing & Acquisition, and Attendance & Event Operations show targets, conversions, campaign costs, spend, verified attendance and walk-ins for the selected scope. |
+| **Diagnose performance** | Campaign Performance, Audience & Engagement, and AI Insights expose cohort behavior, campaign contribution, funnel losses, registration momentum and supporting source rows. |
+| **Support decisions** | Budget & Financial Intelligence, Forecasting & Scenario Intelligence, and Experiments & Decision Center compare scenarios, evaluate allocation constraints and show scale, change or stop gates. |
+| **Manage execution** | Growth plan supports campaign and task changes, owners, deadlines, priorities, dependencies, spend and audit records. Changes persist and relevant analytics use the new workspace revision. |
+| **Embed a data-grounded AI Chatbot** | Open the top-bar drawer or choose **Ask AI** on a chart. Quantitative responses use current authorized context and tools. Replies show evidence, and proposed writes require explicit confirmation. |
 
-## Dataset
+V2 adds upload mapping, immutable dataset versions, compatible comparisons, sandbox forks, saved scenarios, keyboard chart inspection, scoped CSV exports and per-profile layouts and themes. Five demo profiles represent Growth Lead, Campaign Manager, Data Analyst, Finance Manager and Operations Lead. Event Track Analytics appears when the dataset has an explicitly mapped track field and an additive visitor or registration measure. [Requirements traceability](specs/11-acceptance-traceability.md) · [Dashboard metrics contract](specs/13-dashboard-metrics-expansion.md)
 
-`Attendee Dataset.xlsx` is the original synthetic Challenge A workbook for CampusFest 2025 in Delhi. It covers **15 January to 20 April 2025** and includes a two-day April event. The app retains the original workbook, all **11 worksheets**, and source row references. Import reconciliation removes **26 exact repeated stable IDs** from derived counts. The private workbook is excluded from Git. [Source manifest](data/source-manifest.json) · [Workbook notes](data/raw/README.md)
+### Data, definitions and reconciliation
 
-| Worksheet group | What it supports |
-| --- | --- |
-| Read me, Field guide | Workbook guidance and field definitions. |
-| Event, Targets | Event scope and dated attendance, registration, and budget targets. |
-| Campaigns, Daily Marketing | Campaign dimensions and daily marketing performance, including net posted spend. |
-| People, Interest and Engagement | Stable identities and engagement activity used to understand the acquisition funnel. |
-| Registrations, Registration History, Check-ins | Eligibility and registration states at the selected IST cutoff, verified attendance, and walk-ins. |
+The supplied synthetic `Attendee Dataset.xlsx` covers **15 January–20 April 2025**, with the event on **12–13 April**. The project preserves the original bytes, all **11 worksheets** and row references. Derived counts remove **26 exact repeated stable IDs**. Conflicting IDs are quarantined. Historical replay uses Asia/Kolkata end-of-day cutoffs and the latest eligible status or target version. The original workbook is stored privately and is excluded from Git. [Source manifest](data/source-manifest.json) · [Workbook sheet map](data/raw/README.md)
 
-### Historical replay on 20 April 2025
+| Metric at 20 April 2025 | Result | Calculation or scope |
+| --- | ---: | --- |
+| Reported reach | 666,297 | Reported campaign activity, which can include repeat exposure. |
+| Identified external people | 3,625 | Distinct eligible external person IDs through the cutoff. |
+| Registered / confirmed people | 2,800 / 2,500 | Distinct eligible people, with confirmation determined from registration history. |
+| Verified visitors | 2,050 | Distinct eligible external people with a verified, admitted check-in. |
+| Registered visitors / walk-ins | 1,925 / 125 | Split by whether the verified visitor had a registration by the cutoff. |
+| Visitor target attainment | 93.18% | 2,050 ÷ 2,200. The replay ended 150 visitors below the effective goal. |
+| Strict registered show-up | 68.75% | 1,925 ÷ 2,800. |
+| Gross visitor yield | 73.21% | 2,050 ÷ 2,800, including walk-ins in the numerator. |
+| Net spend / effective cap | ₹274,000 / ₹300,000 | Posted marketing spend net of credits through the cutoff, against the effective budget version. |
+| Overall CPR / CPA | ₹97.86 / ₹133.66 | Net spend ÷ eligible registrations or verified visitors, respectively. |
 
-| Metric | Result |
-| --- | ---: |
-| Identified external people | 3,625 |
-| Registered people | 2,800 |
-| Confirmed people | 2,500 |
-| Verified visitors | 2,050 |
-| Registered visitors who attended / walk-ins | 1,925 / 125 |
-| Strict registered show-up | 68.75% |
-| Net marketing spend / budget cap | ₹274,000 / ₹300,000 |
+Campaign CPR uses the recorded registration source. Campaign CPA uses the first eligible verified check-in's campaign attribution, with an explicit **Unattributed** bucket. A zero denominator or missing required field results in an unavailable metric with a reason. [Metric definitions](specs/02-data-metrics.md) · [Independent historical oracles](evals/historical-oracles.json)
 
-Strict show-up uses the registered cohort as its denominator. Gross yield includes walk-ins and was 73.21%. Campaign cost per registration and cost per verified attendee use their respective attribution rules. Imported aggregate attendance is treated as reported attendance, and metrics with insufficient coverage show as unavailable. [Metric definitions](specs/02-data-metrics.md) · [Dated reconciliation](docs/EVAL_RESULTS.md#original-reconciliation)
+**Historical replay**, **Growth plan**, **uploaded versions** and **sandbox overlays** each have their own data scope. Uploads support XLSX, CSV and flat-table JSON. The app recognizes the supplied attendee schema and proposes mappings for unfamiliar files. Review field meaning, grain, stable IDs, units, time zone and relationships before committing ambiguous mappings. Generic uploads can support typed exploration and approved additive growth aggregates. Identity and admission verification require suitable source fields. [Upload and mapping contract](specs/07-adaptive-data.md) · [Small test fixtures](data/fixtures/README.md) · [Six-workbook test pack](Attendee_Workbook_Test_Pack/README.md)
+
+### How AI Chatbot supports a decision
+
+**Auto** can combine workflows. **Advanced** provides Analyze, Diagnose, Forecast, What-if, Optimize, Experiment and Execute modes, alongside Auto, and lets users choose an estimation method or reply length. Quantitative follow-ups use fresh authorized evidence for the active dataset version, cutoff, filters and revision. The dashboard, chart CSV and chatbot share deterministic metric definitions and scoped chart rows.
+
+The server gives the model typed tools and bounded evidence. Imported text is treated as data, and raw workbooks, private names and credentials stay server-side. A proposed task or allocation change appears as an exact draft. An authorized user can confirm or cancel it. Confirmation checks expiry, permissions, workspace revision and the draft hash before the transaction records the change and its audit entry. [AI runtime specification](specs/06-ai-runtime.md) · [Security and persistence](specs/10-security-persistence.md)
+
+## Evaluator walkthrough
+
+1. **Reconcile the historical dashboard.** Open **CampusFest 2025** at **20 April 2025** and check the 2,050 visitors and ₹274,000 net spend. Compare **14–15 March** for the budget revision and **11–20 April** for event attendance and spend credits. Open a KPI's evidence to see the formula and cutoff.
+2. **Investigate a campaign.** In **AI Chatbot**, ask “How do Paid Social and College Partnerships compare on cost per verified attendee?” Follow up with “What assumptions would a ₹15,000 transfer estimate require?” Then ask for the historical guardian-consent rate to check how the chatbot handles a missing field.
+3. **Test a changed dataset.** In **Data Workspace & Quality**, upload `data/fixtures/renamed-growth.csv` and review the daily additive mapping in INR and Asia/Kolkata. Check 450 reported registrations, 200 reported visitors and ₹38,000 spend. Use `missing-attendance.csv` to check that attendance and attendee CPA are unavailable while registration cost still works.
+4. **Run a forecast.** In **Forecasting & Scenario Intelligence**, use the funnel method with 4,500 registrations, 90% show-up, zero walk-ins and a capacity of 4,000. The unconstrained result is 4,050 and the capacity-adjusted result is 4,000.
+5. **Turn a decision into work.** Switch to **Growth plan** as Growth Lead. Preview a ₹15,000 transfer from Targeted digital to College clubs, then cancel and verify the allocations. Preview again, confirm, reload and inspect the updated allocations and audit entry. With a provider available, try drafting the transfer and a linked task through the chatbot. [Full evaluator walkthrough](evals/demo-walkthrough.md)
 
 ## Run locally
 
-Install **Node.js 24.11.1 or a compatible 24.x release**, **Python 3.12**, and Git. Place the unchanged workbook at `data/raw/Attendee Dataset.xlsx` and keep the supplied assignment PDF at `sources/RISA Growth APM Assignment.pdf` for source verification.
+Install **Node.js 24.11.1 or a compatible 24.x release**, **Python 3.12** and **Git**. Place the unchanged supplied workbook at `data/raw/Attendee Dataset.xlsx`. The repository includes the assignment brief used by source verification.
 
 ```powershell
 python -m venv .venv
@@ -54,57 +120,44 @@ npm.cmd run seed
 npm.cmd start
 ```
 
-Open [the local dashboard](http://127.0.0.1:3000). A fresh browser starts an isolated demo workspace. SQLite stores local state in `.runtime/campusfest.sqlite`. On macOS or Linux, use `python3` and `npm`. The app detects the repository’s virtual environment when launching the parser.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). The seed command verifies the source and writes an import report. The app detects the local virtual environment for parsing and uses `.runtime/campusfest.sqlite` by default. On macOS or Linux, use `python3` and `npm`.
 
-### Configure AI Chatbot and quota-aware routing
+### Enable AI Chatbot locally
 
-Copy [`.env.example`](.env.example) to `.env.local` if you haven't already. To use Gemini alone, set `AI_PROVIDER=gemini` and `GEMINI_API_KEY`. Gemini starts simple questions on Flash-Lite and more involved questions on Flash. Set `GEMINI_LOG_USAGE=1` to log Gemini's reported token counts.
+Copy [`.env.example`](.env.example) to `.env.local`. For Gemini, set `AI_PROVIDER=gemini` and `GEMINI_API_KEY`. For automatic fallback, set `AI_PROVIDER=auto`, add the credentials for your selected providers, and optionally set `AI_PROVIDER_ORDER` to control routing. Restart the app after editing the environment file. Analytics, forecasts and manual changes work without an AI provider. [Provider setup, fallback and quotas](docs/DEPLOYMENT.md#quota-aware-provider-routing)
 
-For automatic fallback, set `AI_PROVIDER=auto` and add credentials for the providers you want to use. For example, keep `GEMINI_API_KEY`, add `GROQ_API_KEY`, and set `AI_PROVIDER_ORDER=gemini,groq`. Restart the app after updating `.env.local`. The default order is Gemini, Groq, Cloudflare Workers AI, and OpenRouter. The router follows the configured order and skips routes in cooldown or with exhausted quota. Gemini tries each distinct entry in `GEMINI_MODELS` in order, using the built-in list when the setting is blank.
+### Architecture, tools and hosting
 
-| Provider | What AI Chatbot can check |
+| Area | Implementation |
 | --- | --- |
-| Gemini | Throttling responses and retry windows. |
-| Groq | Remaining daily requests and per-minute tokens reported by the API. |
-| Cloudflare Workers AI | Local estimate of Neurons used by the default model. Set both `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. |
-| OpenRouter | Local count of free-model requests. Set `OPENROUTER_API_KEY`. The dollar balance is separate from the free request allowance. |
+| Interface | Native browser modules, CSS and SVG charts in [`public/`](public). |
+| Application and metrics | Node.js and TypeScript. [`server/analytics.ts`](server/analytics.ts) computes historical metrics, [`server/metric-registry.ts`](server/metric-registry.ts) defines metric contracts, and [`server/decisions.ts`](server/decisions.ts) runs scenarios and gates. |
+| Ingestion | The bounded [Python parser](scripts/parse_upload.py) feeds the TypeScript reconciliation and mapping workflow. |
+| Persistence and hosting | Local SQLite. The hosted deployment uses Docker on Render's Free web service and Neon PostgreSQL with Realtime revision notifications. [Deployment guide](docs/DEPLOYMENT.md) · [Render Blueprint](render.yaml) |
+| AI and verification | Provider adapters call configured models through server-side APIs. The public demo is configured with the OpenRouter free route. Node's test runner, Playwright and axe cover calculations, workflows and accessibility checks. [Dependencies and scripts](package.json) |
 
-Local estimates reset when the app restarts and cover only this server's usage. When a provider hits a limit or becomes unavailable, AI Chatbot can switch providers. If it has already gathered evidence, it can reuse that evidence to finish the answer without rerunning the tools. The provider and model appear for four seconds after the reply and remain available under **Reply details**.
+The project reuses the supplied workbook as the historical baseline and the assignment brief as the acceptance contract. The growth plan, dashboard, ingestion and approval workflows are implemented in this repository. The release and verification records show how those pieces were checked. [Implementation checkpoints](PLANS.md) · [Evaluation report](docs/EVAL_RESULTS.md)
 
-Start with **Auto**. A question can combine workflows, such as diagnosing a drop and previewing a budget transfer. AI Chatbot can retry a missed lookup and flags answers with partial or unavailable evidence. Open an evidence card to inspect its calculation, source, and scope.
-
-Choose **Concise** or **Detailed** under **Advanced** in AI Chatbot. Detailed replies explain the calculation, evidence, and material assumptions when relevant. The app saves the choice per profile and workspace. Use **Pin insight** to keep an answer in **Pinned insights** at the top of its conversation and in **Profile & Settings**. Open a pinned answer to read its text and evidence, or unpin it to remove it from both places.
-
-OpenAI and Mistral are opt-in providers. To add OpenAI to automatic fallback, include `openai` in `AI_PROVIDER_ORDER` and set `OPENAI_API_KEY` and `AI_MODEL` to your OpenAI credentials and model name. Dashboard analytics, forecasting, and manual execution work without provider credentials. [Provider settings and quota details](docs/DEPLOYMENT.md#quota-aware-provider-routing)
-
-## Try the application
-
-1. **Replay the event.** Compare **14 March** with **15 March** for the budget-cap revision. Then compare **11 April** with **20 April** for verified attendance and late spend credits. Hover, tap, or use Tab and the arrow keys to inspect a chart point.
-2. **Upload an unfamiliar dataset.** In **Data Workspace**, import `data/fixtures/renamed-growth.csv` as daily additive reporting in INR and Asia/Kolkata. Expect 450 reported registrations, 200 reported visitors, and ₹38,000 spend. Then try the missing-attendance or generic inventory fixture. [Fixture guide](data/fixtures/README.md)
-3. **Run a scenario.** In **Budget & Forecast**, enter 4,500 registrations, 90% expected registered show-up, zero walk-ins, and a capacity of 4,000. The projected attendance is 4,050 before the cap and 4,000 after it. [Planning assumptions and experiment gates](specs/03-strategy-decisions.md)
-4. **Track a decision.** Switch to **Growth plan**, preview a ₹15,000 transfer from Targeted digital to College clubs, and review the exact changes before confirming as Growth Lead. Inspect the audit log after refreshing. With a provider configured, try the same workflow through AI Chatbot. [Evaluator walkthrough](evals/demo-walkthrough.md)
-5. **Customize the dashboard.** Open the profile button at the bottom of the sidebar and choose **Dashboard layout**. Drag widgets or use the Move buttons, then save the layout. Use the palette button for a quick theme switch, or choose **Settings** in the profile menu to preview and apply a theme.
-
-If you have the optional `different_datasets/` pack, upload files from its `datasets/` folder. Keep its question sets and answer keys separate. The theme evaluation uses its 5,000-row campaign CSV when available.
-
-## Engineering and verification
-
-The application uses a Node.js and TypeScript server, native browser modules, SVG charts, a bounded Python parser, and SQLite or PostgreSQL for persistence. The dashboard and AI Chatbot share deterministic analytics. Historical data remains read-only. Plans, upload versions, and sandbox edits have separate scopes. [Code map and project constraints](CONTEXT.md)
+## Verification and limitations
 
 ```powershell
 npm.cmd run build
 npm.cmd test
 npm.cmd run test:browser
 npm.cmd run test:themes
+node tests/attendee-pack.mjs
 ```
 
-Browser tests use Chrome, Edge, or Playwright Chromium. Set `CHROMIUM_PATH` for a custom executable. Tests write screenshots under `test-results/`. The documented baseline includes **39 automated tests**, browser regression at **five viewport sizes**, and **18 theme cases**. Live-provider and hosted PostgreSQL checks remain open in the evaluation report. [Actual results and limitations](docs/EVAL_RESULTS.md) · [Implementation checkpoints](PLANS.md)
-## Dashboard modules
+Use Chrome, Edge or Playwright Chromium for browser verification. Set `CHROMIUM_PATH` for a custom executable. Browser tests write screenshots under `test-results/`.
 
-Collapsible navigation separates growth analytics, planning and operations, and workspace tools. Use the common date and campaign filters to investigate a metric. Event Track Analytics appears when an upload has an explicitly mapped event-track field and an additive visitor or registration measure. Budget & Financial Intelligence contains allocation tools. Forecasting & Scenario Intelligence contains estimation and saved scenarios.
+| Area | Recorded result |
+| --- | --- |
+| Build and automated tests | The 28 November 2026 run passed the build and all **52 automated tests**, including source validation, historical replay, upload mapping and approval checks. |
+| Browser and appearance | Regression passed at **five viewport sizes**. Core theme cases passed. The optional legacy 5,000-row CSV check was skipped because the fixture was absent. |
+| Supplemental workbook suite | Six synthetic attendee workbooks reconciled across **36 dated snapshots**, **252 attributed campaign rows** and **36 unattributed rows**. **66 chatbot prompts** passed with scripted provider transport. |
+| Hosted dashboard | Fresh desktop and mobile sessions verified the public dashboard and AI Chatbot entry point. Earlier deployment checks verified hosted PostgreSQL persistence, Realtime refresh and isolated demo reset. |
+| Live model | The six-workbook report records **nine of 66** unique prompt/workbook pairs passing live evidence assertions across attempts. Other pairs remain unverified due to quotas, availability and response validation. |
 
-Chart controls open source evidence, expand a visualization, export scoped CSV rows, and attach the chart to AI Chatbot. Save chart view to keep table columns, sorting and format for the active dataset version. Pin widget adds it to Executive Overview through the existing layout. Save comparisons in Data Workspace & Quality.
+[Detailed results, commands and known limitations](docs/EVAL_RESULTS.md) · [Evaluation cases](evals/README.md)
 
-- [Phase 13 metrics and interaction contract](specs/13-dashboard-metrics-expansion.md)
-- [Repository file index](FILE_INDEX.md)
-- [Evaluation results](docs/EVAL_RESULTS.md)
+The strategy estimates depend on assumed reach, conversion, marginal costs and a provisional venue cap. Historical attribution supports comparison and hypothesis generation. Measuring incremental impact requires an appropriate experiment. Uploads have parser and schema limits, and unsupported measures require additional data or mappings. The free hosted service can take time to wake, and model quotas can make chat temporarily unavailable. Execution records are simulated and no messages, payments or other outbound actions are sent.
