@@ -13,7 +13,7 @@ globalThis.fetch=async (url,init)=>{
   const calling=body.toolConfig?.functionCallingConfig
   if(calling?.allowedFunctionNames)calling.allowedFunctionNames=calling.allowedFunctionNames.filter(name=>!omitted.has(name))
   const payload=JSON.stringify(body)
-  if(/"datasetId":"(?:historical|plan)"|"active":"(?:historical|plan)"|Attendee_Workbook_Test_Pack|evaluation\/|person_name|\.xlsx/i.test(payload)){
+  if(/"datasetId":"(?:historical|plan)"|"active":"(?:historical|plan)"|(?:Attendee_Workbook|Sample_Dataset)_Test_Pack|evaluation\/|person_name|\.xlsx/i.test(payload)){
     throw new Error('Live attendee evaluation rejected non-synthetic or source-level context')
   }
   const response=await send(url,{...init,body:payload})

@@ -5,7 +5,7 @@ import {existsSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:
 import {setTimeout as delay} from 'node:timers/promises'
 import {chromium} from 'playwright'
 
-const pack='Attendee_Workbook_Test_Pack'
+const pack='Sample_Dataset_Test_Pack'
 const output='test-results/attendee-pack'
 const live=process.argv.includes('--live')
 const phase=process.argv.find(arg=>arg.startsWith('--phase='))?.split('=')[1]

@@ -49,7 +49,7 @@ globalThis.fetch=async (url,init)=>{
   const request=JSON.parse(init.body),input=request.input
   const question=input.find(row=>row.role==='user').content
   const context=input.find(row=>row.role==='developer').content
-  assert.doesNotMatch(context,/\.xlsx|Attendee_Workbook_Test_Pack|evaluation\/|person_name/)
+  assert.doesNotMatch(context,/\.xlsx|(?:Attendee_Workbook|Sample_Dataset)_Test_Pack|evaluation\/|person_name/)
   if(question.startsWith('What are the final'))assert.doesNotMatch(context,/Prior dialogue/)
   const planned=calls(question)
   const prior=input.filter(row=>row.type==='function_call')

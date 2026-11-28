@@ -1,4 +1,4 @@
-# CampusFest Growth Center V2
+# CampusFest Growth Center Dashboard | RISA Labs Growth APM
 
 **RISA Growth APM Assignment · Challenge A: Attendee Growth · Delhi**
 
@@ -76,7 +76,7 @@ V2 adds upload mapping, immutable dataset versions, compatible comparisons, sand
 
 ### Data, definitions and reconciliation
 
-The supplied synthetic `Attendee Dataset.xlsx` covers **15 January–20 April 2025**, with the event on **12–13 April**. The project preserves the original bytes, all **11 worksheets** and row references. Derived counts remove **26 exact repeated stable IDs**. Conflicting IDs are quarantined. Historical replay uses Asia/Kolkata end-of-day cutoffs and the latest eligible status or target version. The original workbook is stored privately and is excluded from Git. [Source manifest](data/source-manifest.json) · [Workbook sheet map](data/raw/README.md)
+The supplied synthetic `Attendee Dataset.xlsx` covers **15 January–20 April 2025**, with the event on **12–13 April**. The project preserves the original bytes, all **11 worksheets** and row references. Derived counts remove **26 exact repeated stable IDs**. Conflicting IDs are quarantined. Historical replay uses Asia/Kolkata end-of-day cutoffs and the latest eligible status or target version. The original workbook is stored privately and is excluded from Git.
 
 | Metric at 20 April 2025 | Result | Calculation or scope |
 | --- | ---: | --- |
@@ -91,9 +91,9 @@ The supplied synthetic `Attendee Dataset.xlsx` covers **15 January–20 April 20
 | Net spend / effective cap | ₹274,000 / ₹300,000 | Posted marketing spend net of credits through the cutoff, against the effective budget version. |
 | Overall CPR / CPA | ₹97.86 / ₹133.66 | Net spend ÷ eligible registrations or verified visitors, respectively. |
 
-Campaign CPR uses the recorded registration source. Campaign CPA uses the first eligible verified check-in's campaign attribution, with an explicit **Unattributed** bucket. A zero denominator or missing required field results in an unavailable metric with a reason. [Metric definitions](specs/02-data-metrics.md) · [Independent historical oracles](evals/historical-oracles.json)
+Campaign CPR uses the recorded registration source. Campaign CPA uses the first eligible verified check-in's campaign attribution, with an explicit **Unattributed** bucket. A zero denominator or missing required field results in an unavailable metric with a reason. [Metric definitions](specs/02-data-metrics.md)
 
-**Historical replay**, **Growth plan**, **uploaded versions** and **sandbox overlays** each have their own data scope. Uploads support XLSX, CSV and flat-table JSON. The app recognizes the supplied attendee schema and proposes mappings for unfamiliar files. Review field meaning, grain, stable IDs, units, time zone and relationships before committing ambiguous mappings. Generic uploads can support typed exploration and approved additive growth aggregates. Identity and admission verification require suitable source fields. [Upload and mapping contract](specs/07-adaptive-data.md) · [Small test fixtures](data/fixtures/README.md) · [Six-workbook test pack](Attendee_Workbook_Test_Pack/README.md)
+**Historical replay**, **Growth plan**, **uploaded versions** and **sandbox overlays** each have their own data scope. Uploads support XLSX, CSV and flat-table JSON. The app recognizes the supplied attendee schema and proposes mappings for unfamiliar files. Review field meaning, grain, stable IDs, units, time zone and relationships before committing ambiguous mappings. Generic uploads can support typed exploration and approved additive growth aggregates. Identity and admission verification require suitable source fields. [Upload and mapping contract](specs/07-adaptive-data.md) · [Small test fixtures](data/fixtures/README.md) · [Six-workbook test pack](Sample_Dataset_Test_Pack/README.md)
 
 ### How AI Chatbot supports a decision
 
