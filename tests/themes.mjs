@@ -275,8 +275,8 @@ try{
     charts:[{label:'Allocation snapshot',y:'budget',kind:'bar',rows:[{name:'Targeted digital',value:65000},{name:'College clubs + ambassadors',value:110000}]}]
   }]}}))
   const chartMarkup=async()=>{
-    await page.getByRole('button',{name:'Copilot',exact:true}).click()
-    const chat=page.getByRole('dialog',{name:'Growth Copilot'})
+    await page.getByRole('button',{name:'AI Chatbot',exact:true}).click()
+    const chat=page.getByRole('dialog',{name:'AI Chatbot'})
     await chat.getByRole('button',{name:'Confirm changes'}).waitFor()
     await chat.getByRole('region',{name:'Proposed allocation changes'}).waitFor()
     await chat.locator('.proposal .pill.warn').getByText('Pending',{exact:true}).waitFor()
@@ -285,7 +285,7 @@ try{
     await chat.getByText('65,000',{exact:true}).filter({visible:true}).waitFor()
     await chat.getByText('View chart data',{exact:true}).click()
     await chat.getByRole('region',{name:'Chart data'}).getByRole('cell',{name:'65,000',exact:true}).waitFor()
-    await axe(page,'Copilot with chart and proposal')
+    await axe(page,'AI Chatbot with chart and proposal')
     await screenshot(page,'copilot-'+await theme(page))
     await chat.getByRole('button',{name:'Close',exact:true}).click()
     return sample
@@ -296,7 +296,7 @@ try{
   assert.equal(dark.slot,light.slot)
   assert.notEqual(dark.fill,light.fill)
   assert.deepEqual(await (await page.request.get(base+'/api/plan')).json(),planBefore)
-  pass('TH13','Rendered Copilot fixture in both modes with a real pending proposal. Palette changes preserve values and approvals.')
+  pass('TH13','Rendered AI Chatbot fixture in both modes with a real pending proposal. Palette changes preserve values and approvals.')
   await quick(page,'Graphite Pro','graphite')
   await page.getByLabel('Active dataset').selectOption('historical')
   await page.waitForFunction(()=>document.querySelector('#topbar .top-context .pill')?.textContent==='Historical Data Analysis')

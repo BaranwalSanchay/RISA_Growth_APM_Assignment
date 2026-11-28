@@ -50,8 +50,8 @@ function preferencesView(state){
         esc(row.name),esc(state.boot.datasets.find(item=>item.id===row.dataset)?.name??row.dataset),esc(Object.values(row.filters).join(' · ')||'Default filters'),
         '<div class="actions">'+action('load-view','Open',row.id)+action('remove-view','Remove',row.id,'quiet danger')+'</div>'
       ]),'Saved views')+'</div>',8)+
-      card('Pinned insights','Answers saved from your Copilot conversations. Earlier evidence is labeled.',
-        state.pins?.length?state.pins.map(row=>'<div class="stage"><strong>'+esc(title(row.mode))+'</strong> '+cap(row.datasetId!==state.data.datasetId||row.revision!==state.data.revision?'Earlier context':'Current revision','gray')+'<p>'+esc(row.text)+'</p></div>').join(''):empty('Pin an insight from the Growth Copilot.'),4,action('load-pins','Refresh'))
+      card('Pinned insights','Answers saved from your AI Chatbot conversations. Earlier evidence is labeled.',
+        state.pins?.length?state.pins.map(row=>'<div class="stage"><strong>'+esc(title(row.mode))+'</strong> '+cap(row.datasetId!==state.data.datasetId||row.revision!==state.data.revision?'Earlier context':'Current revision','gray')+'<p>'+esc(row.text)+'</p></div>').join(''):empty('Pin an insight from a conversation with the AI Chatbot.'),4,action('load-pins','Refresh'))
 }
 function importMapping(preview,state){
   if(preview.attendee&&!preview.remapId){
@@ -306,7 +306,7 @@ export async function workspaceAction(name,value,button,state,h){
     const dataset=state.boot.datasets.find(row=>row.id===value)
     if(!dataset?.uploaded)return true
     h.showModal('Delete dataset version',form('delete-dataset',
-      '<p>Delete <strong>'+esc(dataset.name)+'</strong> version '+esc(dataset.version+'.'+dataset.mappingVersion)+' and its saved views and Copilot history?</p>'+
+      '<p>Delete <strong>'+esc(dataset.name)+'</strong> version '+esc(dataset.version+'.'+dataset.mappingVersion)+' and its saved views and AI Chatbot history?</p>'+
       '<p>This is permanent. The source file is removed when its last version is deleted.</p>'+
       (dataset.id===state.boot.active?'<p>The dashboard will return to CampusFest 2025.</p>':'')+
       '<input type="hidden" name="id" value="'+esc(value)+'"><input type="hidden" name="revision" value="'+esc(state.data.revision)+'">'+

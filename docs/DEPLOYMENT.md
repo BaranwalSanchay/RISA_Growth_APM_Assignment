@@ -34,8 +34,8 @@ The [Render Blueprint](../render.yaml) selects a single Free Docker web service 
 1. Create a dedicated Neon Free database. Set `DATABASE_URL` in your shell or an ignored local `.env.hosted` file. Use the provider's server connection URI with `sslmode=verify-full`.
 2. Run `node --env-file-if-exists=.env.hosted scripts/seed-hosted.ts` from the repository root. This checks the local workbook against its manifest and inserts the verified bytes into private PostgreSQL storage. The command is safe to rerun. The hosted app reads and verifies the exact same workbook at startup. Keep `data/raw` out of the Git repository and Docker image.
 3. Connect Render to the private code repository and create a Blueprint from `render.yaml`. Supply the database connection string in the Blueprint prompt. Render provides the HTTPS origin through `RENDER_EXTERNAL_URL`. For a custom domain, set `APP_ORIGIN` to its exact HTTPS origin. The hosted entry point enables secure cookies and listens on the service port.
-4. Add `DATABASE_URL_UNPOOLED`, `NEON_REALTIME_URL` and `NEON_REALTIME_SECRET` as private Render environment variables if Neon supplied them. To enable Copilot, add the selected providers' settings as private environment variables too. Provider requests consume each provider's quota and can incur charges on billed provider accounts. Keep Copilot unconfigured or use provider accounts with a hard free-tier limit if zero spend is required. [Render environment variables](https://render.com/docs/configure-environment-variables)
-5. Once `/health` returns ready, open the assigned HTTPS URL in a fresh browser. The Blueprint sets `PUBLIC_DEMO=1`, so the root URL opens an isolated workspace directly with the dashboard and configured Copilot. The historical workbook remains in private storage.
+4. Add `DATABASE_URL_UNPOOLED`, `NEON_REALTIME_URL` and `NEON_REALTIME_SECRET` as private Render environment variables if Neon supplied them. To enable AI Chatbot, add the selected providers' settings as private environment variables too. Provider requests consume each provider's quota and can incur charges on billed provider accounts. Keep AI Chatbot unconfigured or use provider accounts with a hard free-tier limit if zero spend is required. [Render environment variables](https://render.com/docs/configure-environment-variables)
+5. Once `/health` returns ready, open the assigned HTTPS URL in a fresh browser. The Blueprint sets `PUBLIC_DEMO=1`, so the root URL opens an isolated workspace directly with the dashboard and configured AI Chatbot. The historical workbook remains in private storage.
 
 ## Hosted evaluator with a private file mount
 
@@ -48,13 +48,13 @@ The [Render Blueprint](../render.yaml) selects a single Free Docker web service 
 
 Gemini receives scoped metric keys, relevant tools and bounded aggregate results. The server supplies recent dialogue when a question references it and offers paged field discovery for wide uploads. The structured answer stage uses fresh scoped evidence and a shorter system instruction. Workspace authorization, tool validation, evidence checks and draft confirmation are enforced on the server.
 
-`GEMINI_MAX_REQUEST_BYTES` caps the serialized body at 24,576 bytes by default. The accepted range is 8,192 to 65,536 bytes. If a tool continuation is too large, Copilot tries to answer with a smaller evidence-only request. If that also exceeds the cap, it asks the user to narrow the analysis. Set `GEMINI_LOG_USAGE=1` to log request bytes and provider-reported input, output, thinking and total tokens when available. This uses response metadata and avoids a token-count API call on every request. [Gemini token counts](https://aistudio.google.com/docs/tokens)
+`GEMINI_MAX_REQUEST_BYTES` caps the serialized body at 24,576 bytes by default. The accepted range is 8,192 to 65,536 bytes. If a tool continuation is too large, AI Chatbot tries to answer with a smaller evidence-only request. If that also exceeds the cap, it asks the user to narrow the analysis. Set `GEMINI_LOG_USAGE=1` to log request bytes and provider-reported input, output, thinking and total tokens when available. This uses response metadata and avoids a token-count API call on every request. [Gemini token counts](https://aistudio.google.com/docs/tokens)
 
 ### Quota-aware provider routing
 
 Set `AI_PROVIDER=auto` and add server credentials for the providers you want to use. The default order is `gemini,groq,cloudflare,openrouter`. Set `AI_PROVIDER_ORDER` to change the order or restrict destinations. A single provider can also be selected explicitly. OpenAI and Mistral require explicit opt-in. Add `openai` or `mistral` to `AI_PROVIDER_ORDER` to include either in automatic fallback. OpenAI requires `OPENAI_API_KEY` and `AI_MODEL` with an OpenAI model name.
 
-| Provider | How Copilot monitors capacity |
+| Provider | How AI Chatbot monitors capacity |
 | --- | --- |
 | Gemini | Observes quota responses and provider retry windows. Other applications using the same project also consume its allowance. [Gemini rate limits](https://aistudio.google.com/docs/rate-limits) |
 | Groq | Reads remaining requests per day and tokens per minute from provider headers. The smaller unexpired fraction is used for routing. [Groq rate limits](https://console.groq.com/docs/rate-limits) |
@@ -65,7 +65,7 @@ Set `AI_PROVIDER=auto` and add server credentials for the providers you want to 
 
 The router follows `AI_PROVIDER_ORDER` and skips routes in cooldown or with known exhausted capacity. Gemini expands into contiguous routes at its position in that list. Each unique entry in `GEMINI_MODELS` is tried in the supplied order. The built-in pool supplies the list when `GEMINI_MODELS` is unset. Observations and estimates are process-local and reset on restart. They omit other clients and can lag under concurrent requests. Provider limits and billing remain authoritative.
 
-Each automatic turn can fall back through the available routes on quota, service, or connection failures within the shared request deadline. If evidence is already available, a replacement provider receives it for answer synthesis. The application does not rerun the tools or send the old provider's conversation history. Configure only providers approved to process scoped Copilot prompts and aggregates.
+Each automatic turn can fall back through the available routes on quota, service, or connection failures within the shared request deadline. If evidence is already available, a replacement provider receives it for answer synthesis. The application does not rerun the tools or send the old provider's conversation history. Configure only providers approved to process scoped AI Chatbot prompts and aggregates.
 
 Allow outbound HTTPS for the configured providers. Groq uses `api.groq.com`, OpenRouter uses `openrouter.ai`, Mistral uses `api.mistral.ai`, and Workers AI uses `api.cloudflare.com`. The Cloudflare token needs Workers AI inference access for the configured account.
 
@@ -79,4 +79,4 @@ The system manages simulated records only. Venue occupancy, guardian consent and
 
 ## Deployment status
 
-The [public dashboard](https://campusfest-growth-center-dcp0.onrender.com) runs on one Render Free Docker service. Visitors open an isolated workspace directly. Copilot is configured with the OpenRouter free route. The original workbook remains private.
+The [public dashboard](https://campusfest-growth-center-dcp0.onrender.com) runs on one Render Free Docker service. Visitors open an isolated workspace directly. AI Chatbot is configured with the OpenRouter free route. The original workbook remains private.

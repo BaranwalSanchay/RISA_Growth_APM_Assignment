@@ -222,7 +222,7 @@ export function moduleView(page,state){
   const data=state.data
   const selected=keys.map(key=>page==='funnel'&&data.kind!=='historical'?({identified_conversion:'reported_registrations',signup_dropoff:'reported_visitors'}[key]??key):
     page==='campaigns'&&data.kind==='plan'&&key==='registration_momentum'?'campaign_target_variance':key)
-  const panel=page==='insights'?card('Investigate this scope','Copilot uses the current dataset, cutoff and campaign.',action('chat','Open Copilot')+' '+action('diagnose','Review observed drivers'),12):''
+  const panel=page==='insights'?card('Investigate this scope','AI Chatbot uses the current dataset, cutoff and campaign.',action('chat','Open AI Chatbot')+' '+action('diagnose','Review observed drivers'),12):''
   return metricRow(data,selected)+chartKeys.map(key=>analyticsChart(key,state)).join('')+panel
 }
 

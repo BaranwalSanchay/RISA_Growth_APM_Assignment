@@ -148,7 +148,7 @@ function shell(){
       '><summary aria-label="'+esc(label)+'"><span>'+heading+'</span></summary>'+items+'</details>'
   }).join('')
   $('#sidebar').innerHTML='<div class="sidebar-content"><a href="#home" class="logo" aria-label="CampusFest overview"><span class="logo-mark">'+icon('campaigns')+'</span><strong class="logo-text">Dashboard</strong></a><nav class="nav" aria-label="Analytical modules">'+groups+'</nav>'+sidebarProfile(boot,state.page==='settings')+'</div>'
-  $('#topbar').innerHTML='<div class="top-context">'+action('menu',icon('menu'),'','menu-toggle icon-button')+'<select id="dataset-select" aria-label="Active dataset">'+boot.datasets.filter(row=>!row.archived).map(row=>option(row.id,row.name+(row.mappingVersion?' · v'+row.version+'.'+row.mappingVersion:''),boot.active)).join('')+ '</select>'+cap(state.data?.kind==='plan'?'Simulation':state.data?.editable?'Sandbox':state.data?.kind==='upload'?'Imported dataset':'Historical Data Analysis','teal')+'</div><div class="top-actions"><select id="profile-select" aria-label="Demo profile">'+Object.keys(boot.templates.roles).map(role=>option(role,title(role),boot.actor)).join('')+'</select>'+action('chat',icon('spark')+' <span>Copilot</span>','','primary')+'</div>'
+  $('#topbar').innerHTML='<div class="top-context">'+action('menu',icon('menu'),'','menu-toggle icon-button')+'<select id="dataset-select" aria-label="Active dataset">'+boot.datasets.filter(row=>!row.archived).map(row=>option(row.id,row.name+(row.mappingVersion?' · v'+row.version+'.'+row.mappingVersion:''),boot.active)).join('')+ '</select>'+cap(state.data?.kind==='plan'?'Simulation':state.data?.editable?'Sandbox':state.data?.kind==='upload'?'Imported dataset':'Historical Data Analysis','teal')+'</div><div class="top-actions"><select id="profile-select" aria-label="Demo profile">'+Object.keys(boot.templates.roles).map(role=>option(role,title(role),boot.actor)).join('')+'</select>'+action('chat',icon('spark')+' <span>AI Chatbot</span>','','primary')+'</div>'
   if(boot.membership==='account'){
     $('#profile-select').outerHTML=cap(title(boot.actor),'gray')
   }
@@ -311,7 +311,7 @@ async function chartControl(name,value,button){
     return notify('Widget pinned to Executive Overview.')
   }
   if(operation==='chart-ask'){
-    if(state.chatPending)return notify('Wait for the current Copilot response to finish.')
+    if(state.chatPending)return notify('Wait for the current AI Chatbot response to finish.')
     const {version,mappingVersion,revision,datasetId}=state.data
     state.chartContext={key,id:chart.id,version,mappingVersion,revision,datasetId,scope:state.data.scope}
     state.chatText='What stands out in '+chart.title.toLowerCase()+'? Explain the evidence and what to investigate next.'

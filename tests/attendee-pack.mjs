@@ -375,7 +375,7 @@ async function runBrowser(inputs){
       assert.doesNotMatch(csv,/"First admissions"/)
       const rendered=await json('snapshot')
       await chart.getByRole('button',{name:'Ask AI'}).click()
-      const view=page.getByRole('dialog',{name:'Growth Copilot'})
+      const view=page.getByRole('dialog',{name:'AI Chatbot'})
       await view.getByText('Attached chart', {exact:false}).waitFor()
       const reply=page.waitForResponse(response=>response.url().endsWith('/api/chat')&&response.request().method()==='POST')
       await view.getByRole('button',{name:'Send',exact:true}).click()

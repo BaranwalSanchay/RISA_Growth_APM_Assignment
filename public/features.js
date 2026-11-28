@@ -379,7 +379,7 @@ function chatMessage(row,state){
   const assistant=row.role==='assistant'
   const pinned=state.chatPins?.some(pin=>pin.id===row.id)
   const approach=assistant?[replyModes(row),methodLabels[row.method]].filter(Boolean).join(' · '):''
-  return '<article class="message '+(assistant?'assistant':'user')+'"'+(row.pending?' data-sending':row.id?' data-message-id="'+esc(row.id)+'"':'')+'><div class="message-meta row"><strong>'+(assistant?'Growth Copilot':'You')+'</strong>'+(approach?'<span class="chat-approach">'+esc(approach)+'</span>':'')+(assistant&&state.data&&staleMessage(row,state)?cap('Earlier context','warn'):'')+
+  return '<article class="message '+(assistant?'assistant':'user')+'"'+(row.pending?' data-sending':row.id?' data-message-id="'+esc(row.id)+'"':'')+'><div class="message-meta row"><strong>'+(assistant?'AI Chatbot':'You')+'</strong>'+(approach?'<span class="chat-approach">'+esc(approach)+'</span>':'')+(assistant&&state.data&&staleMessage(row,state)?cap('Earlier context','warn'):'')+
     (assistant&&row.needsMoreEvidence?cap(row.evidence?.some(ref=>ref.value!=null||ref.rows?.length)?'Partial evidence':'Evidence unavailable','warn'):'')+'</div><p class="message-text">'+esc(row.text)+'</p>'+
     (row.evidence??[]).map(messageEvidence).join('')+(row.charts??[]).map(chart=>{
       const catalog=(row.datasetId===state.data?.datasetId?state.data.campaignOptions:[])??[]
@@ -419,7 +419,7 @@ export function chatMarkup(state){
   const active=threads.find(row=>row.id===state.thread)
   const pins=state.chatPins??[]
   const suggestions=d?.kind==='historical'?['Compare Paid Social and College Partnerships','Where is the largest funnel loss?','What was guardian consent in the source?']:d?.kind==='plan'?['Summarize current allocations','What evidence do the experiments need?']:['What can this dataset support?','Which aggregate fields are available?']
-  return '<header class="chat-header"><div class="card-header"><div class="chat-heading"><span class="chat-mark">'+icon('spark')+'</span><div><h2 id="chat-title">Growth Copilot</h2><p>'+esc(d?.name??'Workspace')+' · '+esc(dateLabel(d?.scope.asOf))+'</p></div></div>'+action('close','Close','','quiet')+'</div>'+
+  return '<header class="chat-header"><div class="card-header"><div class="chat-heading"><span class="chat-mark">'+icon('spark')+'</span><div><h2 id="chat-title">AI Chatbot</h2><p>'+esc(d?.name??'Workspace')+' · '+esc(dateLabel(d?.scope.asOf))+'</p></div></div>'+action('close','Close','','quiet')+'</div>'+
     '<div class="chat-controls">'+conversationMenu(threads,active,busy)+
     (active?'<button type="button" class="icon-button" data-action="rename-chat" aria-label="Rename conversation" title="Rename conversation" '+(busy?'disabled':'')+'>'+icon('edit')+'</button>':'')+
     '<button type="button" data-action="chat-new" '+(busy?'disabled':'')+'>New chat</button></div>'+
@@ -431,7 +431,7 @@ export function chatMarkup(state){
     (pins.length?pinnedInsightList(pins):'')+
     '<div class="chat-feedback" role="status"></div></header>'+
     '<div class="messages" role="log" aria-label="Conversation messages" tabindex="0">'+messages+
-    (state.chatPending?chatMessage({role:'user',text:state.chatPending,pending:true},state)+'<p class="chat-status chat-typing" role="status"><span class="chat-dots" aria-hidden="true"><i></i><i></i><i></i></span>Copilot is working…</p>':'')+
+    (state.chatPending?chatMessage({role:'user',text:state.chatPending,pending:true},state)+'<p class="chat-status chat-typing" role="status"><span class="chat-dots" aria-hidden="true"><i></i><i></i><i></i></span>AI Chatbot is working…</p>':'')+
     (state.chatLoading?'<p class="chat-status" role="status">Loading conversation…</p>':'')+
     (state.chatLoadError?'<div class="chat-empty"><p class="error" role="alert">'+esc(state.chatLoadError)+'</p>'+action('load-chat','Retry loading')+'</div>':'')+
     (!busy&&!state.chatLoadError&&!messages?'<div class="chat-empty"><h3>Start a conversation</h3>'+(composing?'<div class="chat-suggestions">'+suggestions.map(value=>action('suggest',esc(value),value)).join('')+'</div>':'')+'</div>':'')+'</div>'+

@@ -1,6 +1,10 @@
 
 # Evaluation results
 
+## AI Chatbot rename
+
+On 28 November 2026, `npm.cmd run build`, all 52 tests in `npm.cmd test`, and `npm.cmd run test:browser` passed. The browser opened the renamed dialog at five viewport sizes and verified the pending status and saved conversation flows with mocked replies. `npm.cmd run test:themes` passed the core theme cases, including the chat chart and proposal in dark and light mode. The supplemental large CSV was absent, so that check was skipped. No live model request was sent for the rename.
+
 ## Public Render deployment
 
 On 27 November 2026, the Render CLI reported commit `3ca9c01` live on the Free Docker service. The public HTTPS smoke test checked `/health`, the evaluator gate, secure HTTP-only cookies, the historical replay, the downloaded workbook's exact manifest hash, and denial of access to `/.env.local`. Neon Realtime delivered the committed revision through Render. Reset invalidated the previous demo cookie and restored the historical replay. Chromium in a fresh context opened Executive Overview, displayed the Realtime refresh prompt, and loaded the updated dataset. The hosted Copilot route was configured, but a live request using historical aggregates was blocked by automatic approval review. [Public evaluator](https://campusfest-growth-center-dcp0.onrender.com)
